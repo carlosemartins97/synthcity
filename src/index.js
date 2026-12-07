@@ -35,6 +35,8 @@ import { PlayerController } from './classes/PlayerController.js';
 import { Radio } from './classes/Radio.js';
 import { WeatherSystem } from './classes/Weather.js';
 import { MapSystem } from './classes/MapSystem.js';
+import { DialogueSystem } from './classes/DialogueSystem.js';
+import { CourierSystem } from './classes/CourierSystem.js';
 
 import { Generator } from './classes/Generator.js';
 import { GeneratorItem_CityBlock } from './classes/GeneratorItem_CityBlock.js';
@@ -322,6 +324,20 @@ class Game {
       onClose: () => this.toggleFullMap(false)
     });
 
+    // Cloudpunk-style dialogue & Courier Episode 01 system (Drive mode)
+    this.dialogue = null;
+    this.courier = null;
+    if (this.settings.mode === 'drive') {
+      this.dialogue = new DialogueSystem({ locale: 'pt-BR' });
+      this.courier = new CourierSystem({
+        mapSystem: this.mapSystem,
+        dialogue: this.dialogue,
+        weather: this.weather,
+        player: this.player,
+        locale: 'pt-BR'
+      });
+    }
+
     /*----- animate -----*/
 
     // time
@@ -495,6 +511,8 @@ class Game {
 
     this.player.update();
     if (this.radio) this.radio.update();
+    if (this.dialogue) this.dialogue.update(delta, this.playerController);
+    if (this.courier) this.courier.update(delta, this.playerController);
     this.playerController.update();
 
     if (this.mapSystem) {
@@ -595,6 +613,7 @@ class Game {
       this.mapSystem.openFullMap();
       this.mapSystem.setMinimapVisible(false);
       if (this.hud) this.hud.style.display = 'none';
+      if (this.courier) this.courier.setHudVisible(false);
       if (this.controls.isLocked) {
         this.controls.unlock();
       }
@@ -619,6 +638,9 @@ class Game {
     if (this.hud && this.settings.mode == 'drive') {
       this.hud.style.display = 'flex';
     }
+    if (this.courier) {
+      this.courier.setHudVisible(true);
+    }
     if (this.mapSystem) {
       this.mapSystem.closeFullMap();
       this.mapSystem.setMinimapVisible(true);
@@ -629,6 +651,9 @@ class Game {
     this.playerController.reset();
     if (this.hud) {
       this.hud.style.display = 'none';
+    }
+    if (this.courier) {
+      this.courier.setHudVisible(false);
     }
     if (this.mapSystem && this.mapSystem.isOpen) {
       // keep full map open instead of showing boot terminal

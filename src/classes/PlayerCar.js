@@ -22,7 +22,9 @@ class PlayerCar {
 
     // settings
 
-    this.player_height = 250;
+    this.player_height = 200;
+    this.minAltitude = 15;
+    this.maxAltitude = 800;
     this.mouse_sensitivity = 0.001;
     this.look_smooth = 0.1;
     this.look_roll_factor = -0.065;
@@ -209,6 +211,8 @@ class PlayerCar {
 
     /*--- MAX SPEED CONTROLS (Q/E & 1/2/3) ---*/
 
+    const dialogueChoiceOpen = window.game && window.game.dialogue && window.game.dialogue.hasActiveChoice();
+
     if (this.controller.key_pressed_q) {
       this.manual_max_speed = this.clamp(
         Math.round((this.manual_max_speed - this.manual_speed_step) * 10) / 10,
@@ -223,9 +227,11 @@ class PlayerCar {
         this.manual_max_speed_limit
       );
     }
-    if (this.controller.key_pressed_1) this.manual_max_speed = 0.8;
-    if (this.controller.key_pressed_2) this.manual_max_speed = 1.6;
-    if (this.controller.key_pressed_3) this.manual_max_speed = 2.8;
+    if (!dialogueChoiceOpen) {
+      if (this.controller.key_pressed_1) this.manual_max_speed = 0.8;
+      if (this.controller.key_pressed_2) this.manual_max_speed = 1.6;
+      if (this.controller.key_pressed_3) this.manual_max_speed = 2.8;
+    }
 
     /*--- AUTOPILOT TOGGLE (X) ---*/
 
@@ -373,13 +379,18 @@ class PlayerCar {
     this.body.position.z += this.velocity.z;
     this.body.position.y += this.velocity.y;
 
-    // min / max altitude
-    if (this.body.position.y < 15) {
-      this.body.position.y = 15;
+    // min / max altitude (respects dynamic airspace ceiling during courier contracts)
+    if (this.body.position.y < this.minAltitude) {
+      this.body.position.y = this.minAltitude;
       if (this.velocity.y < 0) this.velocity.y = 0;
     }
-    if (this.body.position.y > 800) {
-      this.body.position.y = 800;
+    if (this.body.position.y > this.maxAltitude) {
+      if (this.body.position.y > this.maxAltitude + 2) {
+        // smooth descent if airspace ceiling engages while player is high
+        this.body.position.y -= Math.min(1.5, (this.body.position.y - this.maxAltitude) * 0.08);
+      } else {
+        this.body.position.y = this.maxAltitude;
+      }
       if (this.velocity.y > 0) this.velocity.y = 0;
     }
 

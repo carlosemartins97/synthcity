@@ -20,6 +20,8 @@ const controlsText = {
     'hold <shift> for turbo boost (nitro)',
     'press <t> for time, <g> for weather',
     'press <m> for tactical map & waypoints',
+    'press <j> to start courier shift (ep.01)',
+    'press <f> to advance comms, <1/2> reply',
     'use mouse to look/orbit, wheel to zoom',
     'press <[> / <]> prev/next song, <p> pause',
     'use <+> / <-> for volume, <esc> terminal'

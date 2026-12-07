@@ -155,6 +155,39 @@
 
     <div id="mapToast"></div>
 
+    <div id="missionHud" style="display:none;">
+      <div class="mission-header">
+        <span id="missionTitle" class="c1">EPISÓDIO 01: TURNO DA MEIA-NOITE</span>
+        <span id="missionCredits" class="c3">CRÉDITOS: 0₵</span>
+      </div>
+      <div id="missionObjective" class="mission-obj" style="display:none;"></div>
+      <div class="mission-gps" style="display:none;">
+        <span id="missionGpsArrow" class="gps-arrow">↑</span>
+        <span id="missionGpsText" class="gps-text">SIGA EM FRENTE</span>
+      </div>
+      <div class="mission-meta">
+        <span id="missionCeiling" class="mission-ceiling" style="display:none;">TETO AÉREO: 85M</span>
+        <span id="missionPrompt" class="mission-prompt">PRESSIONE [J] PARA INICIAR TURNO COURIER</span>
+      </div>
+    </div>
+
+    <div id="commsBox" style="display:none;">
+      <div id="commsAvatar" class="comms-avatar">
+        <div class="comms-bars">
+          <span></span><span></span><span></span><span></span>
+        </div>
+      </div>
+      <div class="comms-body">
+        <div class="comms-header">
+          <span id="commsSpeaker" class="comms-speaker">CONTROL</span>
+          <span id="commsChannel" class="comms-channel">CH-01 // CLOUDLINE</span>
+          <span id="commsHint" class="comms-hint">[F] AVANÇAR</span>
+        </div>
+        <div id="commsText" class="comms-text"></div>
+        <div id="commsChoices" class="comms-choices" style="display:none;"></div>
+      </div>
+    </div>
+
     <div id="minimapContainer" style="display:none;">
       <canvas id="minimapCanvas" width="176" height="176"></canvas>
       <div class="minimap-meta">
@@ -170,7 +203,7 @@
           <div>&gt; SYNTHCITY TACTICAL MAP <span id="fullMapCoords" class="c4"></span></div>
           <div class="map-actions">
             <button id="mapCenterBtn" class="map-btn">[CENTER]</button>
-            <button id="mapClearWpBtn" class="map-btn">[CLEAR WP]</button>
+            <button id="mapClearWpBtn" class="map-btn">[CLEAR PINS]</button>
             <button id="mapCloseBtn" class="map-btn map-btn-primary">[RESUME (M)]</button>
           </div>
         </div>
@@ -219,7 +252,7 @@
     <script src="js/ui-v3.js"></script>
     <script src="js/alea.js"></script>
 		<script src="js/proc-noise.js"></script>
-    <script src="dist/main.479a9ddfb7d2c8c8f63d.js" async></script>
+    <script src="dist/main.904da33c2b4c49101ef0.js" async></script>
 
   </body>
 </html>

@@ -25,18 +25,19 @@ Registro das melhorias planejadas e implementadas neste fork para tornar o **Syn
 - [x] **Câmera 1ª e 3ª pessoa (`V` / `C`):** alternância entre cockpit e câmera *chase* orbitável atrás do spinner.
 - [x] **Seletor de Clima e Horário (`T` / `G` e `#settings`):** modos `Night`, `Day`, `Dynamic` (ciclo contínuo) e climas `Clear`, `Rain` (partículas infinitas) e `Storm` (chuva intensa + relâmpagos).
 - [x] **Colisão com Bouncing:** ricochete suave ao bater em prédios sem dano, sem tela de crash e sem resetar a posição do carro.
-- [x] **Minimapa Circular + Mapa Geral (`M`) + Beacon 3D:** mapa procedural infinito em Canvas 2D (radar circular *heading-up*, mapa tático com pan/zoom, clique para criar waypoint com feixe neon 3D visível de longe e detecção de chegada).
-- [x] **Documentação de Gameplay:** criado [GAMEPLAY.md](./GAMEPLAY.md) com tabela completa de controles e mecânicas.
+- [x] **Minimapa Circular + Mapa Geral (`M`) + Beacon 3D + GPS A\*:** mapa procedural infinito em estilo Cloudpunk/blueprint com rota GPS pelas avenidas, *turn-by-turn* e beacon 3D colorido por fase.
+- [x] **Modo Entrega — Episódio 01 (*Turno da Meia-Noite*):** sistema de diálogos estilo Cloudpunk com **vozes neurais gratuitas em `pt-BR`** + filtros Web Audio (voz robótica na `NORA-7`, rádio nos NPCs, eco etéreo na `ECHO-0` + *ducking* musical), teto aéreo de `85m`, pins customizados independentes da missão ativa e 3 contratos narrativos com 2 finais.
+- [x] **Documentação de Gameplay:** atualizado [GAMEPLAY.md](./GAMEPLAY.md) com tabela completa de controles e mecânicas.
 
 ---
 
 ## Próximas Sugestões (Priorização Aberta)
 
-### 1. Modos de Gameplay e Pontuação
+### 1. Expansão de Gameplay e Pontuação
+- **Entregas Infinitas (Pós-Episódio 01):** contratos procedurais contínuos após o final da história para continuar acumulando créditos (`₵`).
 - **Anéis / Checkpoints Neon (Arcade):** portais luminosos gerados à frente para passar por dentro em sequência, somando pontos, combo e tempo extra.
 - **Sistema de Near-Miss:** pontuar quando o jogador passa raspando em prédios ou tráfego aéreo em alta velocidade.
-- **Modo Entrega (Courier):** um feixe vertical (beacon) aparece em um ponto distante da cidade; chegar antes do tempo acabar gera créditos/pontos.
-- **High Score local:** salvar melhores pontuações no `localStorage` por seed.
+- **High Score & Progresso local:** salvar créditos, finais desbloqueados e recordes no `localStorage`.
 
 ### 2. Alertas e Feedback de Voo
 - **Indicador de proximidade / radar:** usar `Collider.raycast` para mostrar alerta visual antes de encostar em um prédio.

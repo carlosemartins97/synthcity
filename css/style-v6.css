@@ -396,6 +396,205 @@ body {
   transform: translateX(-50%) translateY(0);
 }
 
+/* courier mission & GPS HUD (top-left) */
+
+#missionHud {
+  z-index: 410;
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  width: 315px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 14px;
+  background: rgba(10, 4, 24, 0.72);
+  border: 1px solid rgba(0, 255, 247, 0.45);
+  box-shadow: 0 0 14px rgba(0, 133, 129, 0.4);
+  backdrop-filter: blur(4px);
+  pointer-events: none;
+  user-select: none;
+}
+
+.mission-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+  border-bottom: 1px solid rgba(0, 255, 247, 0.22);
+  padding-bottom: 4px;
+}
+
+.mission-obj {
+  font-size: 0.9rem;
+  letter-spacing: 0.05em;
+}
+
+.obj-pickup {
+  color: #ffaa33;
+  text-shadow: 0 0 8px rgba(255, 170, 51, 0.75);
+}
+
+.obj-dropoff {
+  color: #00ff95;
+  text-shadow: 0 0 8px rgba(0, 255, 149, 0.75);
+}
+
+.mission-gps {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  background: rgba(0, 255, 247, 0.08);
+  border-left: 3px solid var(--terminalprimary);
+}
+
+.gps-arrow {
+  font-size: 1.35rem;
+  line-height: 1;
+  color: #00fff7;
+}
+
+.gps-text {
+  font-size: 0.82rem;
+  color: #f3e3ff;
+}
+
+.mission-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.72rem;
+}
+
+.mission-ceiling {
+  color: #ffaa33;
+  opacity: 0.9;
+}
+
+.mission-prompt {
+  color: #00fff7;
+  opacity: 0.85;
+}
+
+/* Cloudpunk-style Comms / Subtitles Box */
+
+#commsBox {
+  z-index: 430;
+  position: absolute;
+  left: 50%;
+  bottom: 130px;
+  transform: translateX(-50%);
+  width: min(680px, calc(100vw - 40px));
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 12px 16px;
+  background: rgba(8, 3, 20, 0.86);
+  border: 1px solid #00fff7;
+  border-left-width: 4px;
+  box-shadow: 0 0 22px rgba(0, 0, 0, 0.75), inset 0 0 12px rgba(0, 255, 247, 0.12);
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+  user-select: none;
+  text-transform: none;
+}
+
+.comms-avatar {
+  width: 54px;
+  height: 54px;
+  flex-shrink: 0;
+  border: 1px solid #00fff7;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.comms-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 26px;
+}
+
+.comms-bars span {
+  width: 4px;
+  height: 6px;
+  background: currentColor;
+  box-shadow: 0 0 8px currentColor;
+}
+
+.comms-avatar.talking .comms-bars span:nth-child(1) { animation: commsWave 0.45s infinite alternate; }
+.comms-avatar.talking .comms-bars span:nth-child(2) { animation: commsWave 0.35s 0.1s infinite alternate; }
+.comms-avatar.talking .comms-bars span:nth-child(3) { animation: commsWave 0.5s 0.2s infinite alternate; }
+.comms-avatar.talking .comms-bars span:nth-child(4) { animation: commsWave 0.4s 0.05s infinite alternate; }
+
+@keyframes commsWave {
+  0% { height: 5px; }
+  100% { height: 24px; }
+}
+
+.comms-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.comms-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+}
+
+.comms-speaker {
+  font-weight: bold;
+  letter-spacing: 0.08em;
+}
+
+.comms-channel {
+  opacity: 0.65;
+  font-size: 0.72rem;
+}
+
+.comms-hint {
+  margin-left: auto;
+  opacity: 0.65;
+  font-size: 0.72rem;
+  color: #00fff7;
+}
+
+.comms-text {
+  font-size: 0.98rem;
+  line-height: 1.4;
+  color: #f3e3ff;
+  text-shadow: 0 0 6px rgba(0, 255, 247, 0.25);
+  min-height: 2.2em;
+}
+
+.comms-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(0, 255, 247, 0.25);
+}
+
+.comms-choice {
+  font-size: 0.88rem;
+  color: #00ff95;
+  text-shadow: 0 0 8px rgba(0, 255, 149, 0.55);
+  padding: 4px 8px;
+  background: rgba(0, 255, 149, 0.08);
+  border-left: 2px solid #00ff95;
+}
+
 #terminal, #resources, #settings, #controls {
   height: calc(100% - 23px);
   overflow-y: scroll;

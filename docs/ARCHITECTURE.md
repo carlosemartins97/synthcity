@@ -37,6 +37,8 @@ synthcity/
 ├── docs/                       # Documentação de arquitetura e roadmap
 └── src/
     ├── index.js                # Classe Game: inicialização, loop principal, cena, luzes e eventos
+    ├── data/
+    │   └── story_ep01.js               # Roteiro i18n (pt-BR) e definição de personagens do Episódio 01
     └── classes/
         ├── AssetManager.js             # Carregamento centralizado de texturas, .obj e materiais
         ├── Collider.js                 # Gerenciador de colisão BVH com filtro espacial
@@ -50,7 +52,9 @@ synthcity/
         ├── Player.js                   # Modo Freeroam: câmera livre
         ├── Radio.js                    # Playlist embaralhada com metadados, prev/next, pause e HUD
         ├── Weather.js                  # Ciclo dia/noite dinâmico, chuva e tempestade com relâmpagos
-        ├── MapSystem.js                # Minimapa circular, mapa tático infinito (M) e beacon 3D
+        ├── MapSystem.js                # Minimapa circular blueprint, mapa tático (M), GPS A* e beacon 3D
+        ├── DialogueSystem.js           # Caixa de comms estilo Cloudpunk, typewriter, escolhas e synth bleeps
+        ├── CourierSystem.js            # Orquestrador do Episódio 01, teto aéreo (85m) e HUD de missão/GPS
         └── Shaders.js                  # Shaders auxiliares
 ```
 
@@ -135,11 +139,20 @@ Possui dois modos alternáveis com **`X`**, câmera 1ª/3ª pessoa com **`V`/`C`
 - Renderiza em **Canvas 2D**:
   - **Minimapa circular** (*heading-up* no canto superior direito) com indicador de Norte (`N`), coordenadas do setor e seta de borda para waypoints distantes.
   - **Mapa geral (`M`)** (*north-up* em tela cheia) com *pan* (arrastar), *zoom* (scroll) e clique para posicionar waypoints.
-- **Beacon 3D:** cada waypoint ativa um feixe vertical neon (`CylinderGeometry` + anel `TorusGeometry` pulsante com `fog: false`) na cena Three.js e detecta chegada automática no raio de `65` unidades — servindo de base direta para o futuro modo de entregas.
+- **Beacon 3D & GPS A\*:** cada waypoint ativa um feixe vertical neon colorido (âmbar para coleta, verde para entrega, magenta para custom) e calcula a rota ótima pelas avenidas usando **A\*** (priorizando *Skyways*), renderizada tanto no minimapa circular quanto no mapa geral e traduzida em instruções *turn-by-turn*.
 
 ---
 
-## 9. Fluxo de Desenvolvimento e Build
+## 9. Sistema Narrativo & Modo Entrega (`DialogueSystem` + `CourierSystem`)
+
+- **[src/data/story_ep01.js](../src/data/story_ep01.js):** armazena os diálogos estruturados por `locale` (`'pt-BR'` por padrão), facilitando a adição de novos idiomas sem tocar na lógica.
+- **[src/classes/DialogueSystem.js](../src/classes/DialogueSystem.js):** gerencia fila de falas, animação *typewriter*, reprodução de vozes neurais (`assets/voices/<locale>/<id>.mp3`) através de cadeias de filtros **Web Audio API** (`robot`, `radio`, `ethereal`), *ducking* automático da música do rádio, fallback para `window.speechSynthesis` e escolhas interativas `[1]`/`[2]`.
+- **[scripts/generate_voices.py](../scripts/generate_voices.py):** script Python gratuito usando `edge-tts` para gerar os `.mp3` de todos os personagens a partir do roteiro em `story_ep01.js`.
+- **[src/classes/CourierSystem.js](../src/classes/CourierSystem.js):** orquestra o Episódio 01 (3 contratos coleta→entrega em cruzamentos de avenida de `1,4km` a `3,5km`), ativa o teto aéreo urbano (`player.maxAltitude = 85`), dispara diálogos *en-route* no meio do voo, controla transições climáticas (chuva/tempestade) e exibe o HUD de missão + GPS no canto superior esquerdo.
+
+---
+
+## 10. Fluxo de Desenvolvimento e Build
 
 1. Instale dependências (se necessário):
    ```bash

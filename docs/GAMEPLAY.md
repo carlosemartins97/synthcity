@@ -21,6 +21,9 @@ Guia completo de controles, mecânicas de voo, câmera, turbo, colisões, clima/
 | `T` | Alterna horário ao vivo: **Night → Day → Dynamic** |
 | `G` | Alterna clima ao vivo: **Clear → Rain → Storm** |
 | `M` | Abre / fecha o **Mapa Geral Tático** (zoom, pan e waypoints) |
+| `J` | Inicia o **Modo Entrega — Episódio 01 (Turno da Meia-Noite)** |
+| `F` | Avança / completa a fala atual no rádio (comms) |
+| `1` / `2` | Seleciona resposta quando há escolha de diálogo ativa |
 | `[` / `]` | Música anterior / próxima faixa no rádio |
 | `P` | Pausar / retomar música |
 | `+` / `-` | Aumentar / diminuir volume master |
@@ -77,5 +80,27 @@ Configurável tanto no terminal inicial (`#settings`) quanto **em tempo real** d
 - **Minimapa Circular (Canto Superior Direito):**
   - Radar *heading-up* (rotaciona acompanhando a frente do carro) com indicador de Norte (`N`), coordenadas do setor (`SEC [X, Z]`), classificação visual dos quarteirões (Megabuildings, Torres, Blocos, Praças) e distância/seta na borda apontando para o Waypoint ativo.
 - **Mapa Geral Tático (`M`) & Beacon 3D:**
-  - Mapa interativo em tela cheia sobre a cidade infinita: arraste para navegar (*pan*), use o *scroll* para dar zoom e clique em qualquer ponto para criar um **Waypoint**.
-  - O Waypoint gera automaticamente um **feixe de luz vertical neon (beacon 3D)** visível de longe na cidade, linha tracejada no mapa geral e seta direcional no minimapa. Ao chegar no destino, o waypoint é concluído com notificação e chime sonoro.
+  - Mapa interativo em tela cheia sobre a cidade infinita: arraste para navegar (*pan*), use o *scroll* para dar zoom e clique em qualquer ponto para **adicionar pins customizados** (sem nunca apagar a missão ativa! O botão `[CLEAR PINS]` limpa apenas seus pins manuais).
+  - Cada ponto gera um **beacon holográfico 3D** (com fade ao se aproximar para não ofuscar o carro) e o GPS A\* traça a rota pelas avenidas priorizando a missão ativa.
+
+---
+
+## 5. Modo Entrega — Episódio 01 (*Turno da Meia-Noite*)
+
+Inspirado em **Cloudpunk**, o modo de entregas traz narrativa pelo rádio com legendas e navegação obrigatória por dentro da cidade:
+
+- **Como iniciar:** pressione **`J`** durante o voo no modo Drive.
+- **Teto Aéreo Urbano (`85m`):** durante os contratos de entrega, a altitude máxima é travada em **85m** (abaixo da altura de todos os prédios e galerias), forçando o jogador a navegar pelos corredores neon das avenidas e fazer curvas reais pelo GPS em vez de voar por cima dos telhados.
+- **Beacon Holográfico com Fade de Proximidade:** visível de longe como um laser vertical fino e suave, o feixe desaparece gradualmente ao se aproximar (evitando ofuscar o carro no bloom noturno) e revela anéis holográficos giratórios + losango central no ponto de coleta/entrega.
+- **GPS Turn-by-Turn:** o algoritmo A\* calcula a rota pelas avenidas (priorizando as *Skyways* a cada 6 blocos), desenha o trajeto brilhante no minimapa circular e no mapa geral, e exibe instruções de curva em tempo real (`SIGA EM FRENTE`, `VIRE À ESQUERDA`, `VIRE À DIREITA`) no painel superior esquerdo.
+- **Diálogos, Vozes Neurais & Comms (i18n):**
+  - Caixa de rádio na parte inferior com onda sonora animada por personagem, efeito *typewriter* e **vozes neurais em `pt-BR`** pré-geradas gratuitamente via `edge-tts` (`assets/voices/pt-BR/`) com filtros **Web Audio API** em tempo real:
+    - **`NORA-7` (IA de bordo):** filtro robótico metálico (comb delay + highpass).
+    - **`CONTROL`, `DR. VEX`, `LYRA`:** filtro passa-banda de rádio comunicador (`320Hz–3300Hz`).
+    - **`ECHO-0`:** eco espacial etéreo.
+  - Redução automática (*ducking*) da música do rádio enquanto algum personagem fala, e *fallback* automático para Web Speech API caso um idioma futuro não tenha `.mp3`.
+  - Todo o texto fica estruturado por idioma em [src/data/story_ep01.js](../src/data/story_ep01.js) e o gerador de vozes em [scripts/generate_voices.py](../scripts/generate_voices.py).
+- **Arco de 3 Contratos Conectados:**
+  1. **Sinal Frio** (`DR. VEX`) — coleta em âmbar e entrega em verde neon.
+  2. **Memória Emprestada** (`LYRA`) — puxa chuva na cidade e inclui escolha de diálogo com `NORA-7`.
+  3. **Sem Destinatário** (`ECHO-0`) — tempestade com relâmpagos e **escolha final** entre entregar o núcleo à corporação (`+1200₵`) ou liberá-lo na antena aberta (`+400₵`).
