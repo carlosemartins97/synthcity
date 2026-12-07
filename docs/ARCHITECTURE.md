@@ -50,6 +50,7 @@ synthcity/
         ├── Player.js                   # Modo Freeroam: câmera livre
         ├── Radio.js                    # Playlist embaralhada com metadados, prev/next, pause e HUD
         ├── Weather.js                  # Ciclo dia/noite dinâmico, chuva e tempestade com relâmpagos
+        ├── MapSystem.js                # Minimapa circular, mapa tático infinito (M) e beacon 3D
         └── Shaders.js                  # Shaders auxiliares
 ```
 
@@ -128,7 +129,17 @@ Possui dois modos alternáveis com **`X`**, câmera 1ª/3ª pessoa com **`V`/`C`
 
 ---
 
-## 8. Fluxo de Desenvolvimento e Build
+## 8. Mapa Infinito e Waypoints (`MapSystem`)
+
+- Em [src/classes/MapSystem.js](../src/classes/MapSystem.js), o mapa consulta o mesmo `cityBlockNoise` e `GeneratorUtils.fixNoise()` usados por `GeneratorItem_CityBlock`, com cache determinístico por célula `(gx, gz)`.
+- Renderiza em **Canvas 2D**:
+  - **Minimapa circular** (*heading-up* no canto superior direito) com indicador de Norte (`N`), coordenadas do setor e seta de borda para waypoints distantes.
+  - **Mapa geral (`M`)** (*north-up* em tela cheia) com *pan* (arrastar), *zoom* (scroll) e clique para posicionar waypoints.
+- **Beacon 3D:** cada waypoint ativa um feixe vertical neon (`CylinderGeometry` + anel `TorusGeometry` pulsante com `fog: false`) na cena Three.js e detecta chegada automática no raio de `65` unidades — servindo de base direta para o futuro modo de entregas.
+
+---
+
+## 9. Fluxo de Desenvolvimento e Build
 
 1. Instale dependências (se necessário):
    ```bash

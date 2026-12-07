@@ -34,6 +34,7 @@ import { PlayerController } from './classes/PlayerController.js';
 
 import { Radio } from './classes/Radio.js';
 import { WeatherSystem } from './classes/Weather.js';
+import { MapSystem } from './classes/MapSystem.js';
 
 import { Generator } from './classes/Generator.js';
 import { GeneratorItem_CityBlock } from './classes/GeneratorItem_CityBlock.js';
@@ -311,6 +312,16 @@ class Game {
       weatherMode: this.settings.weatherMode
     });
 
+    // circular minimap, full tactical map & 3D waypoint beacon
+    this.mapSystem = new MapSystem({
+      scene: this.scene,
+      cityBlockSize: this.cityBlockSize,
+      roadWidth: this.roadWidth,
+      noise: this.cityBlockNoise,
+      noiseFactor: this.cityBlockNoiseFactor,
+      onClose: () => this.toggleFullMap(false)
+    });
+
     /*----- animate -----*/
 
     // time
@@ -328,6 +339,17 @@ class Game {
 
     this.controls.addEventListener( 'lock', () => this.onControlsLock(), false );
     this.controls.addEventListener( 'unlock', () => this.onControlsUnlock(), false );
+
+    document.addEventListener( 'keydown', (event) => {
+      if (!this.initialized || !this.mapSystem) return;
+      if (event.code === 'KeyM' && !event.repeat) {
+        // ignore if boot terminal is visible
+        if (!this.blocker.classList.contains('hide')) return;
+        this.toggleFullMap(!this.mapSystem.isOpen);
+      } else if (event.code === 'Escape' && this.mapSystem.isOpen) {
+        this.toggleFullMap(false);
+      }
+    }, false );
 
   }
 
@@ -475,6 +497,13 @@ class Game {
     if (this.radio) this.radio.update();
     this.playerController.update();
 
+    if (this.mapSystem) {
+      const heading = (this.settings.mode === 'drive')
+        ? this.player.car_dir
+        : (this.player.camera.rotation.y - Math.PI);
+      this.mapSystem.update(this.player.body.position, heading, delta);
+    }
+
     this.generatorCityBlock.update();
     if (this.generatorCityLights!==null) this.generatorCityLights.update();
     this.generatorTraffic.update();
@@ -560,11 +589,29 @@ class Game {
   
   }
 
+  toggleFullMap(open) {
+    if (!this.mapSystem) return;
+    if (open) {
+      this.mapSystem.openFullMap();
+      this.mapSystem.setMinimapVisible(false);
+      if (this.hud) this.hud.style.display = 'none';
+      if (this.controls.isLocked) {
+        this.controls.unlock();
+      }
+    } else {
+      this.mapSystem.closeFullMap();
+      this.controls.lock();
+    }
+  }
+
   onEnterClick() {
     this.init();
     this.initAudio();
     this.blocker.style.backgroundColor = '#25004bb9';
     this.blocker.classList.add('hide');
+    if (this.mapSystem && this.mapSystem.isOpen) {
+      this.mapSystem.closeFullMap();
+    }
     this.controls.lock();
   }
   onControlsLock() {
@@ -572,12 +619,24 @@ class Game {
     if (this.hud && this.settings.mode == 'drive') {
       this.hud.style.display = 'flex';
     }
+    if (this.mapSystem) {
+      this.mapSystem.closeFullMap();
+      this.mapSystem.setMinimapVisible(true);
+    }
   }
   onControlsUnlock() {
     this.playerController.enabled = false;
     this.playerController.reset();
     if (this.hud) {
       this.hud.style.display = 'none';
+    }
+    if (this.mapSystem && this.mapSystem.isOpen) {
+      // keep full map open instead of showing boot terminal
+      this.mapSystem.setMinimapVisible(false);
+      return;
+    }
+    if (this.mapSystem) {
+      this.mapSystem.setMinimapVisible(false);
     }
     if (this.uiOnUnfocus) {
       this.blocker.classList.remove('hide');

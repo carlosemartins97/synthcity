@@ -19,6 +19,7 @@ const controlsText = {
     'use <q,e> or <1,2,3> to set max speed',
     'hold <shift> for turbo boost (nitro)',
     'press <t> for time, <g> for weather',
+    'press <m> for tactical map & waypoints',
     'use mouse to look/orbit, wheel to zoom',
     'press <[> / <]> prev/next song, <p> pause',
     'use <+> / <-> for volume, <esc> terminal'
@@ -28,6 +29,7 @@ const controlsText = {
     'use mouse wheel to zoom',
     'use <r> and <f> to adjust height',
     'hold <shift> to increase speed',
+    'press <m> for tactical map & waypoints',
     'use <+> and <-> to adjust volume',
     'press <]> to skip current song',
     'press <p> to pause current song',

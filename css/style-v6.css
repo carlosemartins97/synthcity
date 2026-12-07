@@ -219,6 +219,183 @@ body {
   text-overflow: ellipsis;
 }
 
+/* circular minimap */
+
+#minimapContainer {
+  z-index: 410;
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  pointer-events: none;
+  user-select: none;
+}
+
+#minimapCanvas {
+  border-radius: 50%;
+  box-shadow: 0 0 18px rgba(0, 255, 247, 0.35), inset 0 0 14px rgba(0, 133, 129, 0.45);
+  background: rgba(8, 2, 20, 0.7);
+}
+
+.minimap-meta {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 3px 10px;
+  font-size: 0.75rem;
+  background: rgba(15, 0, 32, 0.65);
+  border: 1px solid rgba(0, 255, 247, 0.4);
+}
+
+.minimap-wp {
+  font-size: 0.75rem;
+  padding: 2px 8px;
+  background: rgba(38, 0, 75, 0.72);
+  border: 1px solid rgba(255, 0, 255, 0.6);
+}
+
+/* full tactical map */
+
+#fullMapOverlay {
+  z-index: 800;
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 2rem;
+  background: rgba(12, 0, 28, 0.82);
+  background-image: url('../img/scanline.png');
+  backdrop-filter: blur(8px);
+}
+
+#fullMapBox {
+  width: 100%;
+  height: 100%;
+  max-width: 1180px;
+  max-height: 780px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--terminalprimary);
+  box-shadow: 0 0 24px rgba(0, 255, 247, 0.3);
+  background: #070214;
+}
+
+.map-header, .map-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 8px 14px;
+  background: rgba(20, 0, 44, 0.92);
+  border-bottom: 1px solid rgba(0, 255, 247, 0.45);
+  font-size: 0.85rem;
+}
+
+.map-footer {
+  border-bottom: none;
+  border-top: 1px solid rgba(0, 255, 247, 0.45);
+  font-size: 0.78rem;
+}
+
+.map-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.map-btn {
+  cursor: pointer;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  padding: 5px 10px;
+  background: transparent;
+  color: var(--terminalprimary);
+  border: 1px solid var(--terminalprimary);
+  box-shadow: 0 0 8px rgba(0, 133, 129, 0.45);
+}
+
+.map-btn:hover {
+  background: rgba(0, 255, 247, 0.16);
+}
+
+.map-btn-primary {
+  color: #fff;
+  border-color: var(--terminalsecondary);
+  background: rgba(255, 0, 255, 0.25);
+  box-shadow: 0 0 12px rgba(255, 0, 255, 0.45);
+}
+
+.map-btn-primary:hover {
+  background: rgba(255, 0, 255, 0.45);
+}
+
+.map-canvas-wrap {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+}
+
+#fullMapCanvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: crosshair;
+}
+
+.map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+}
+
+.sw-skyway { background: rgba(0, 225, 245, 0.55); border-color: #00fff7; }
+.sw-med { background: #13233b; border-color: rgba(85, 165, 215, 0.65); }
+.sw-tower { background: #203e66; border-color: rgba(140, 225, 255, 0.85); }
+.sw-mega { background: #283655; border-color: #ffaa33; }
+.sw-wp { background: #ff00ff; border-radius: 50%; border-color: #00fff7; }
+
+#mapToast {
+  z-index: 450;
+  position: absolute;
+  top: 28px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-16px);
+  opacity: 0;
+  pointer-events: none;
+  padding: 8px 18px;
+  background: rgba(25, 0, 52, 0.85);
+  border: 1px solid var(--terminalsecondary);
+  box-shadow: 0 0 18px rgba(255, 0, 255, 0.6);
+  color: #00fff7;
+  font-size: 1rem;
+  letter-spacing: 0.08em;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+#mapToast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
 #terminal, #resources, #settings, #controls {
   height: calc(100% - 23px);
   overflow-y: scroll;

@@ -153,6 +153,43 @@
 
     <div id="turboOverlay"></div>
 
+    <div id="mapToast"></div>
+
+    <div id="minimapContainer" style="display:none;">
+      <canvas id="minimapCanvas" width="176" height="176"></canvas>
+      <div class="minimap-meta">
+        <span id="minimapSector" class="c1">SEC [0, 0]</span>
+        <span class="hud-hint">[M] MAP</span>
+      </div>
+      <div id="minimapWaypoint" class="minimap-wp c2" style="display:none;">WP: 0M</div>
+    </div>
+
+    <div id="fullMapOverlay" style="display:none;">
+      <div id="fullMapBox">
+        <div class="map-header">
+          <div>&gt; SYNTHCITY TACTICAL MAP <span id="fullMapCoords" class="c4"></span></div>
+          <div class="map-actions">
+            <button id="mapCenterBtn" class="map-btn">[CENTER]</button>
+            <button id="mapClearWpBtn" class="map-btn">[CLEAR WP]</button>
+            <button id="mapCloseBtn" class="map-btn map-btn-primary">[RESUME (M)]</button>
+          </div>
+        </div>
+        <div class="map-canvas-wrap">
+          <canvas id="fullMapCanvas"></canvas>
+        </div>
+        <div class="map-footer">
+          <div class="map-legend">
+            <span class="legend-item"><i class="swatch sw-skyway"></i>SKYWAY</span>
+            <span class="legend-item"><i class="swatch sw-med"></i>BLOCK</span>
+            <span class="legend-item"><i class="swatch sw-tower"></i>TOWER</span>
+            <span class="legend-item"><i class="swatch sw-mega"></i>MEGABUILDING</span>
+            <span class="legend-item"><i class="swatch sw-wp"></i>WAYPOINT</span>
+          </div>
+          <div id="fullMapWaypointInfo" class="c2">CLICK MAP TO SET WAYPOINT · DRAG PAN · SCROLL ZOOM</div>
+        </div>
+      </div>
+    </div>
+
     <div id="hud" style="display:none;">
       <div class="hud-panel hud-left">
         <div class="hud-item">MODE: <span id="hudMode" class="c1">AUTOPILOT</span> <span class="hud-hint">[X]</span></div>
@@ -182,7 +219,7 @@
     <script src="js/ui-v3.js"></script>
     <script src="js/alea.js"></script>
 		<script src="js/proc-noise.js"></script>
-    <script src="dist/main.a983e5369c28507e313f.js" async></script>
+    <script src="dist/main.479a9ddfb7d2c8c8f63d.js" async></script>
 
   </body>
 </html>

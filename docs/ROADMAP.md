@@ -25,6 +25,7 @@ Registro das melhorias planejadas e implementadas neste fork para tornar o **Syn
 - [x] **Câmera 1ª e 3ª pessoa (`V` / `C`):** alternância entre cockpit e câmera *chase* orbitável atrás do spinner.
 - [x] **Seletor de Clima e Horário (`T` / `G` e `#settings`):** modos `Night`, `Day`, `Dynamic` (ciclo contínuo) e climas `Clear`, `Rain` (partículas infinitas) e `Storm` (chuva intensa + relâmpagos).
 - [x] **Colisão com Bouncing:** ricochete suave ao bater em prédios sem dano, sem tela de crash e sem resetar a posição do carro.
+- [x] **Minimapa Circular + Mapa Geral (`M`) + Beacon 3D:** mapa procedural infinito em Canvas 2D (radar circular *heading-up*, mapa tático com pan/zoom, clique para criar waypoint com feixe neon 3D visível de longe e detecção de chegada).
 - [x] **Documentação de Gameplay:** criado [GAMEPLAY.md](./GAMEPLAY.md) com tabela completa de controles e mecânicas.
 
 ---

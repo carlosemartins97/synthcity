@@ -20,6 +20,7 @@ Guia completo de controles, mecânicas de voo, câmera, turbo, colisões, clima/
 | `Scroll` | Zoom (ajuste de FOV base) |
 | `T` | Alterna horário ao vivo: **Night → Day → Dynamic** |
 | `G` | Alterna clima ao vivo: **Clear → Rain → Storm** |
+| `M` | Abre / fecha o **Mapa Geral Tático** (zoom, pan e waypoints) |
 | `[` / `]` | Música anterior / próxima faixa no rádio |
 | `P` | Pausar / retomar música |
 | `+` / `-` | Aumentar / diminuir volume master |
@@ -67,9 +68,14 @@ Configurável tanto no terminal inicial (`#settings`) quanto **em tempo real** d
 
 ---
 
-## 4. HUD Diegético e Rádio
+## 4. HUD Diegético, Rádio e Mapas
 
 - **Painel Inferior Esquerdo (Telemetria de Voo):**
   - `MODE` (`AUTOPILOT` / `MANUAL`), `CAM` (`1ST PERSON` / `3RD PERSON`), `SPD / MAX`, `ALT` e barra de `TURBO`.
 - **Painel Inferior Direito (Ambiente e Rádio):**
   - `TIME` (`NIGHT` / `DAY` / `DYNAMIC`), `WEATHER` (`CLEAR` / `RAIN` / `STORM`), estado do rádio (`PLAYING` / `PAUSED`) e o **título + artista** da faixa synthwave em reprodução.
+- **Minimapa Circular (Canto Superior Direito):**
+  - Radar *heading-up* (rotaciona acompanhando a frente do carro) com indicador de Norte (`N`), coordenadas do setor (`SEC [X, Z]`), classificação visual dos quarteirões (Megabuildings, Torres, Blocos, Praças) e distância/seta na borda apontando para o Waypoint ativo.
+- **Mapa Geral Tático (`M`) & Beacon 3D:**
+  - Mapa interativo em tela cheia sobre a cidade infinita: arraste para navegar (*pan*), use o *scroll* para dar zoom e clique em qualquer ponto para criar um **Waypoint**.
+  - O Waypoint gera automaticamente um **feixe de luz vertical neon (beacon 3D)** visível de longe na cidade, linha tracejada no mapa geral e seta direcional no minimapa. Ao chegar no destino, o waypoint é concluído com notificação e chime sonoro.
