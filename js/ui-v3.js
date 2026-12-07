@@ -12,14 +12,16 @@ const curatedWorldSeeds = [
 
 const controlsText = {
   drive: [
-    'use mouse to look around/steer',
-    'use mouse wheel to zoom',
-    'press <space> to toggle autopilot',
-    'hold <w> to boost, <s> to brake',
-    'use <+> and <-> to adjust volume',
-    'press <]> to skip current song',
-    'press <p> to pause current song',
-    'press <esc> to open terminal'
+    'press <x> to toggle autopilot / manual',
+    'press <v> or <c> to toggle 1st / 3rd camera',
+    'use <w,a,s,d> to drive & steer (manual)',
+    'use <space> / <ctrl> to ascend / descend',
+    'use <q,e> or <1,2,3> to set max speed',
+    'hold <shift> for turbo boost (nitro)',
+    'press <t> for time, <g> for weather',
+    'use mouse to look/orbit, wheel to zoom',
+    'press <[> / <]> prev/next song, <p> pause',
+    'use <+> / <-> for volume, <esc> terminal'
   ],
   freeroam: [
     'use <w,a,s,d> to move camera',
@@ -111,6 +113,16 @@ window.onload = function() {
   $('input[name=settingsWindshieldShader]').change(function(){
     let val = $( 'input[name=settingsWindshieldShader]:checked' ).val();
     window.userSettings.windshieldShader = val;
+  });
+
+  $('input[name=settingsTimeMode]').change(function(){
+    let val = $( 'input[name=settingsTimeMode]:checked' ).val();
+    window.userSettings.timeMode = val;
+  });
+
+  $('input[name=settingsWeatherMode]').change(function(){
+    let val = $( 'input[name=settingsWeatherMode]:checked' ).val();
+    window.userSettings.weatherMode = val;
   });
 
   // terminal
@@ -310,17 +322,13 @@ window.newLine = function(el=terminal) {
 window.updateControls = function(arr) {
   controlsTerminal.innerHTML = '';
   clearInterval(controlsInterval);
-  window.writeControls(arr[0], function(){
-    window.writeControls(arr[1], function(){
-      window.writeControls(arr[2], function(){
-        window.writeControls(arr[3], function(){
-          window.writeControls(arr[4], function(){
-            window.writeControls(arr[5], null);
-          });
-        });
-      });
+  const writeNext = function(index) {
+    if (index >= arr.length) return;
+    window.writeControls(arr[index], function() {
+      writeNext(index + 1);
     });
-  });
+  };
+  writeNext(0);
 }
 
 window.writeControls = function(s, callback) {

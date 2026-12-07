@@ -33,6 +33,7 @@ import { PlayerCar } from './classes/PlayerCar.js';
 import { PlayerController } from './classes/PlayerController.js';
 
 import { Radio } from './classes/Radio.js';
+import { WeatherSystem } from './classes/Weather.js';
 
 import { Generator } from './classes/Generator.js';
 import { GeneratorItem_CityBlock } from './classes/GeneratorItem_CityBlock.js';
@@ -64,6 +65,7 @@ class Game {
     this.blocker = document.getElementById( 'blocker' );
     this.enterBtn = document.getElementById( 'enterBtn' );
     this.canvas = document.getElementById('canvas');
+    this.hud = document.getElementById('hud');
 
     // fade in / volume
 
@@ -128,7 +130,9 @@ class Game {
       music: true,
       soundFx: true,
       windshieldShader: 'simple',
-      renderScaling: 1.0
+      renderScaling: 1.0,
+      timeMode: 'night',
+      weatherMode: 'clear'
     };
 
     if (window.userSettings.hasOwnProperty('mode')) this.settings.mode = window.userSettings.mode;
@@ -137,6 +141,8 @@ class Game {
     if (window.userSettings.hasOwnProperty('soundFx')) this.settings.soundFx = window.userSettings.soundFx;
     if (window.userSettings.hasOwnProperty('renderScaling')) this.settings.renderScaling = parseFloat(window.userSettings.renderScaling);
     if (window.userSettings.hasOwnProperty('windshieldShader')) this.settings.windshieldShader = window.userSettings.windshieldShader;
+    if (window.userSettings.hasOwnProperty('timeMode')) this.settings.timeMode = window.userSettings.timeMode;
+    if (window.userSettings.hasOwnProperty('weatherMode')) this.settings.weatherMode = window.userSettings.weatherMode;
 
     console.log('Game: World seed: '+this.settings.worldSeed);
 
@@ -211,18 +217,18 @@ class Game {
     this.composer.addPass( fxaa );
 
     // bloom
-    const bloomPass = new UnrealBloomPass( new Vector2( window.innerWidth, window.innerHeight ), 0, 0, 0 );
+    this.bloomPass = new UnrealBloomPass( new Vector2( window.innerWidth, window.innerHeight ), 0, 0, 0 );
     if (this.environment.name=='night') {
-      bloomPass.threshold = 0.0;
-      bloomPass.strength = 7.0;
-      bloomPass.radius = 1.0;
+      this.bloomPass.threshold = 0.0;
+      this.bloomPass.strength = 7.0;
+      this.bloomPass.radius = 1.0;
     }
     else if (this.environment.name=='day') {
-      bloomPass.threshold = 0;
-      bloomPass.strength = 0.35;
-      bloomPass.radius = 1;
+      this.bloomPass.threshold = 0;
+      this.bloomPass.strength = 0.35;
+      this.bloomPass.radius = 1;
     }
-    this.composer.addPass( bloomPass );
+    this.composer.addPass( this.bloomPass );
 
     /*----- environment -----*/
 
@@ -236,16 +242,16 @@ class Game {
 
     // lights
 
-    const light_sun = new DirectionalLight( this.environment.sun.color, this.environment.sun.intensity );
-    light_sun.castShadow = false;
-    light_sun.position.x = this.environment.sun.x;
-    light_sun.position.y = this.environment.sun.y;
-    light_sun.position.z = this.environment.sun.z;
-    this.scene.add( light_sun );
-    this.scene.add( light_sun.target );
+    this.sunLight = new DirectionalLight( this.environment.sun.color, this.environment.sun.intensity );
+    this.sunLight.castShadow = false;
+    this.sunLight.position.x = this.environment.sun.x;
+    this.sunLight.position.y = this.environment.sun.y;
+    this.sunLight.position.z = this.environment.sun.z;
+    this.scene.add( this.sunLight );
+    this.scene.add( this.sunLight.target );
 
-    const light_ambient = new AmbientLight( this.environment.ambient.color, this.environment.ambient.intensity );
-    this.scene.add( light_ambient );
+    this.ambientLight = new AmbientLight( this.environment.ambient.color, this.environment.ambient.intensity );
+    this.scene.add( this.ambientLight );
 
     /*----- generators -----*/
 
@@ -289,6 +295,20 @@ class Game {
       cell_count: 12,
       debug: false,
       spawn_obj: GeneratorItem_Traffic
+    });
+
+    // weather & dynamic day/night system
+    this.weather = new WeatherSystem({
+      scene: this.scene,
+      assets: this.assets,
+      sunLight: this.sunLight,
+      ambientLight: this.ambientLight,
+      bloomPass: this.bloomPass,
+      cityLights: this.cityLights,
+      nightEnv: this.getEnvironment('night'),
+      dayEnv: this.getEnvironment('day'),
+      timeMode: this.settings.timeMode,
+      weatherMode: this.settings.weatherMode
     });
 
     /*----- animate -----*/
@@ -442,6 +462,13 @@ class Game {
       this.audioListener.setMasterVolume(this.masterVolume * this.userMasterVolume);
     }
 
+    // weather & time-of-day hotkeys (T / G)
+    if (this.weather) {
+      if (this.playerController.key_pressed_t) this.weather.cycleTimeMode();
+      if (this.playerController.key_pressed_g) this.weather.cycleWeatherMode();
+      this.weather.update(delta, this.player.body.position);
+    }
+
     // update
 
     this.player.update();
@@ -542,9 +569,16 @@ class Game {
   }
   onControlsLock() {
     this.playerController.enabled = true;
+    if (this.hud && this.settings.mode == 'drive') {
+      this.hud.style.display = 'flex';
+    }
   }
   onControlsUnlock() {
     this.playerController.enabled = false;
+    this.playerController.reset();
+    if (this.hud) {
+      this.hud.style.display = 'none';
+    }
     if (this.uiOnUnfocus) {
       this.blocker.classList.remove('hide');
     }

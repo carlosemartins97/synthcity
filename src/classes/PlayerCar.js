@@ -3,36 +3,90 @@ import {
   PointLight,
   PerspectiveCamera,
   Object3D,
-  Vector3
+  Vector3,
+  CylinderGeometry,
+  MeshBasicMaterial,
+  AdditiveBlending,
+  Color
 } from 'three';
 
 class PlayerCar {
 
-	constructor(params) {
+  constructor(params) {
 
-		// params
+    // params
 
     this.scene = params.scene;
     this.renderer = params.renderer;
-		this.controller = params.controller;
+    this.controller = params.controller;
 
-		// settings
+    // settings
 
-		this.player_height = 250;
-		this.mouse_sensitivity = 0.001;
-		this.look_smooth = 0.1;
-		this.look_roll_factor = -0.065;
-		this.max_look_speed = 200;
+    this.player_height = 250;
+    this.mouse_sensitivity = 0.001;
+    this.look_smooth = 0.1;
+    this.look_roll_factor = -0.065;
+    this.max_look_speed = 200;
 
-		this.move_accel = 0.02;
+    this.move_accel = 0.02;
 
     this.brake_speed = 0.4;
-		this.walk_speed = 0.8;
-		this.run_speed = 2.2;
+    this.walk_speed = 0.8;
+    this.run_speed = 2.2;
 
-		this.light = new PointLight( 0x00d2ed, 0.25, 3 );
+    // manual keyboard flight settings
+    this.manual_max_speed = 1.2;
+    this.manual_min_max_speed = 0.4;
+    this.manual_max_speed_limit = 3.5;
+    this.manual_speed_step = 0.2;
+    this.manual_accel = 0.04;
+    this.manual_drag = 0.94;
+    this.manual_turn_accel = 0.0022;
+    this.manual_turn_damping = 0.9;
+    this.manual_turn_max_v = 0.04;
+    this.manual_vertical_accel = 0.04;
+    this.manual_vertical_max_speed = 1.0;
+
+    // turbo (nitro) settings
+    this.turbo = 100;
+    this.turboMax = 100;
+    this.turboDrainRate = 0.55;
+    this.turboRechargeRate = 0.32;
+    this.turboCooldown = false;
+    this.turboActive = false;
+    this.turboMultiplier = 2.1;
+    this.turboMaxSpeedCap = 4.6;
+    this.turboFovBoost = 16;
+
+    // camera mode ('first' | 'third')
+    this.cameraMode = 'first';
+    this.orbitYaw = 0;
+    this.orbitPitch = 0.16;
+    this.thirdPersonPos = new Vector3();
+    this.lookTarget = new Vector3();
+
+    // bouncing collision state
+    this.prevPosition = new Vector3(params.x, this.player_height, params.z);
+    this.bounceShake = 0;
+    this.lastBounceTime = 0;
+
+    // hud elements
+    this.hudModeEl = document.getElementById('hudMode');
+    this.hudCamEl = document.getElementById('hudCam');
+    this.hudSpeedEl = document.getElementById('hudSpeed');
+    this.hudMaxSpeedEl = document.getElementById('hudMaxSpeed');
+    this.hudAltEl = document.getElementById('hudAlt');
+    this.hudTurboBarEl = document.getElementById('hudTurboBar');
+    this.hudTurboValEl = document.getElementById('hudTurboVal');
+    this.turboOverlayEl = document.getElementById('turboOverlay');
+
+    // car cabin/thruster light
+    this.light = new PointLight(0x00d2ed, 0.25, 6);
     this.light.decay = 1;
-    this.scene.add( this.light );
+    this.scene.add(this.light);
+
+    this.colorCyan = new Color(0x00e5ff);
+    this.colorTurbo = new Color(0xff00ff);
 
     // audio
 
@@ -42,34 +96,55 @@ class PlayerCar {
     this.soundChimeDown = null;
     this.soundCrash = null;
 
-		// init
+    // init
 
-    this.crashed = false;
-
-    this.car = null;
-    this.car_windows = null;
-    this.car = new Mesh( window.game.assets.getModel('spinner'), [window.game.assets.getMaterial('spinner_interior'), window.game.assets.getMaterial('spinner_exterior')]);
-    const windowsMat = window.game.settings.windshieldShader == 'advanced' ? window.game.assets.getMaterial('spinner_windows_advanced') : window.game.assets.getMaterial('spinner_windows_simple')
+    this.car = new Mesh(
+      window.game.assets.getModel('spinner'),
+      [window.game.assets.getMaterial('spinner_interior'), window.game.assets.getMaterial('spinner_exterior')]
+    );
+    const windowsMat = window.game.settings.windshieldShader == 'advanced'
+      ? window.game.assets.getMaterial('spinner_windows_advanced')
+      : window.game.assets.getMaterial('spinner_windows_simple');
     this.car_windows = new Mesh(window.game.assets.getModel('spinner_windows'), windowsMat);
     if (this.car) this.scene.add(this.car);
     if (this.car_windows) this.scene.add(this.car_windows);
 
+    // thruster light trails (attached to rear of spinner)
+    this.thrusterMat = new MeshBasicMaterial({
+      color: 0x00e5ff,
+      transparent: true,
+      opacity: 0.0,
+      blending: AdditiveBlending,
+      depthWrite: false
+    });
+    const trailGeo = new CylinderGeometry(0.16, 0.01, 1, 8, 1, true);
+    trailGeo.translate(0, -0.5, 0);
+    trailGeo.rotateX(Math.PI / 2); // extends along -Z (behind the car)
+
+    this.thrusterLeft = new Mesh(trailGeo, this.thrusterMat);
+    this.thrusterLeft.position.set(-1.42, -0.36, -2.95);
+    this.car.add(this.thrusterLeft);
+
+    this.thrusterRight = new Mesh(trailGeo, this.thrusterMat);
+    this.thrusterRight.position.set(0.16, -0.36, -2.95);
+    this.car.add(this.thrusterRight);
+
     this.camera_fov = 50;
     this.camera_fov_to = this.camera_fov;
 
-		this.camera = new PerspectiveCamera( this.camera_fov, window.innerWidth / window.innerHeight, .15, 2800 );
-		this.camera.rotation.order = 'YXZ';
-		this.camera.rotation.y = Math.PI;
-		this.camera.position.y = this.player_height;
-		
-		this.camera_target = new Object3D(); // used to get camera rotation set by PointerLockControls
-		this.camera_target.rotation.order = 'YXZ';
-		this.camera_target.rotation.y = Math.PI;
+    this.camera = new PerspectiveCamera(this.camera_fov, window.innerWidth / window.innerHeight, 0.15, 2800);
+    this.camera.rotation.order = 'YXZ';
+    this.camera.rotation.y = Math.PI;
+    this.camera.position.y = this.player_height;
 
-		this.body = new Object3D();
-		this.body.position.x = params.x;
-		this.body.position.z = params.z;
-		this.body.position.y = this.player_height;
+    this.camera_target = new Object3D();
+    this.camera_target.rotation.order = 'YXZ';
+    this.camera_target.rotation.y = Math.PI;
+
+    this.body = new Object3D();
+    this.body.position.x = params.x;
+    this.body.position.z = params.z;
+    this.body.position.y = this.player_height;
 
     this.noise_shake = new Perlin();
     this.noise_shake.noiseDetail(8, 0.5);
@@ -81,244 +156,486 @@ class PlayerCar {
     this.car_pitch_v = 0;
     this.car_pitch_to = 0;
 
-		this.velocity = new Vector3();
-		this.move_max_speed = 0;
-		this.move_max_speed_current = 0;
+    this.velocity = new Vector3();
+    this.move_max_speed = 0;
+    this.move_max_speed_current = 0;
     this.autopilot = true;
     this.autoaltitude = true;
 
     this.height_step = Math.PI;
-    
   }
 
-	update() {
+  update() {
 
-		/*--- UPDATE CAMERA ---*/
+    /*--- CAMERA MODE TOGGLE (V / C) ---*/
 
-		var movementX = this.controller.mouse_move_x;
-		var movementY = this.controller.mouse_move_y;
-		// limit movement
-		if (movementX>this.max_look_speed) movementX = this.max_look_speed;
-		if (movementX<-this.max_look_speed) movementX = -this.max_look_speed;
-		if (movementY>this.max_look_speed) movementY = this.max_look_speed;
-		if (movementY<-this.max_look_speed) movementY = -this.max_look_speed;
-		// pitch
-		this.camera_target.rotation.x -= movementY*this.mouse_sensitivity;
-		if (this.camera_target.rotation.x < -Math.PI/2+0.1) this.camera_target.rotation.x = -Math.PI/2+0.1;
-		if (this.camera_target.rotation.x > Math.PI/2-0.1) this.camera_target.rotation.x = Math.PI/2-0.1;
-		// yaw
-		this.camera_target.rotation.y -= movementX*this.mouse_sensitivity;
-
-    // zoom
-    let mouse_wheel_delta = this.controller.get_mouse_wheel();
-    if (mouse_wheel_delta!==0) {
-      this.camera_fov_to += mouse_wheel_delta * 0.05;
-      this.camera_fov_to = Math.max( Math.min( this.camera_fov_to, 70 ), 30 );
+    if (this.controller.key_pressed_camera) {
+      if (this.cameraMode === 'first') {
+        this.cameraMode = 'third';
+        this.orbitYaw = 0;
+        this.orbitPitch = 0.16;
+        // initialize chase camera position smoothly behind car
+        this.camera.position.set(
+          this.body.position.x - Math.sin(this.car_dir) * 11.5,
+          this.body.position.y + 3.2,
+          this.body.position.z - Math.cos(this.car_dir) * 11.5
+        );
+      } else {
+        this.cameraMode = 'first';
+        this.camera.position.copy(this.body.position);
+        this.camera_target.rotation.set(0, this.car_dir + Math.PI, 0);
+        this.camera.rotation.set(0, this.car_dir + Math.PI, 0);
+      }
     }
-    this.camera.fov += (this.camera_fov_to-this.camera.fov)*0.1;
-    this.camera.updateProjectionMatrix();
 
-		// set camera postion to body position
-		this.camera.position.z = this.body.position.z;
-		this.camera.position.x = this.body.position.x;
-		this.camera.position.y = this.body.position.y;
+    /*--- TURBO (NITRO) STATE ---*/
 
-		// roll
-    this.camera_target.rotation.z = -this.angle_dist(this.camera_target.rotation.y, this.camera.rotation.y)*this.look_roll_factor;
+    const wantsTurbo = this.controller.key_shift && (this.autopilot || this.controller.key_up || this.velocity.length() > 0.05);
 
-		// smooth look
-		this.camera.quaternion.slerp(this.camera_target.quaternion, this.look_smooth);
+    if (wantsTurbo && !this.turboCooldown && this.turbo > 0) {
+      this.turboActive = true;
+      this.turbo = Math.max(0, this.turbo - this.turboDrainRate);
+      if (this.turbo <= 0) {
+        this.turboActive = false;
+        this.turboCooldown = true;
+      }
+    } else {
+      this.turboActive = false;
+      this.turbo = Math.min(this.turboMax, this.turbo + this.turboRechargeRate);
+      if (this.turboCooldown && this.turbo >= 20) {
+        this.turboCooldown = false;
+      }
+    }
 
-    /*--- UPDATE CAR ---*/
+    /*--- MAX SPEED CONTROLS (Q/E & 1/2/3) ---*/
 
-    if (this.controller.key_pressed_space) {
-      // on engage
+    if (this.controller.key_pressed_q) {
+      this.manual_max_speed = this.clamp(
+        Math.round((this.manual_max_speed - this.manual_speed_step) * 10) / 10,
+        this.manual_min_max_speed,
+        this.manual_max_speed_limit
+      );
+    }
+    if (this.controller.key_pressed_e) {
+      this.manual_max_speed = this.clamp(
+        Math.round((this.manual_max_speed + this.manual_speed_step) * 10) / 10,
+        this.manual_min_max_speed,
+        this.manual_max_speed_limit
+      );
+    }
+    if (this.controller.key_pressed_1) this.manual_max_speed = 0.8;
+    if (this.controller.key_pressed_2) this.manual_max_speed = 1.6;
+    if (this.controller.key_pressed_3) this.manual_max_speed = 2.8;
+
+    /*--- AUTOPILOT TOGGLE (X) ---*/
+
+    if (this.controller.key_pressed_x) {
       if (!this.autopilot) {
+        this.car_dir_to = this.car_dir;
         this.car_pitch_to = 0;
+        this.velocity.y = 0;
         if (this.soundChimeUp !== null) {
           if (this.soundChimeUp.isPlaying) this.soundChimeUp.stop();
           this.soundChimeUp.play();
         }
-      }
-      // on disengage
-      else {
+      } else {
+        this.car_dir_to = this.car_dir;
+        this.car_pitch_to = 0;
         if (this.soundChimeDown !== null) {
           if (this.soundChimeDown.isPlaying) this.soundChimeDown.stop();
           this.soundChimeDown.play();
         }
       }
-      // disable autoaltitude
       this.autoaltitude = false;
-      // toggle autopilot
       this.autopilot = !this.autopilot;
     }
 
-    if (this.autoaltitude) {
-      this.height_step+=0.001;
-      this.body.position.y = (( (Math.cos(this.height_step) )+1)*150)+115;
-    }
-    if (!this.autopilot) {
-      this.car_dir_to = this.camera.rotation.y+Math.PI;
-      this.car_pitch_to = this.camera.rotation.x;
-    }
+    /*--- UPDATE CAR STEERING & ORIENTATION ---*/
 
-    // steering
-    this.car_dir_v += this.angle_dist(this.car_dir, this.car_dir_to)*0.001;
-    this.car_pitch_v += this.angle_dist(this.car_pitch, this.car_pitch_to)*0.004;
-    // damping
-    this.car_dir_v *= 0.965;
-    this.car_pitch_v *= 0.965;
-    // update direction
-    if (!this.crashed) {
+    if (this.autopilot) {
+      if (this.autoaltitude) {
+        this.height_step += 0.001;
+        this.body.position.y = (((Math.cos(this.height_step)) + 1) * 150) + 115;
+      }
+
+      this.car_dir_v += this.angle_dist(this.car_dir, this.car_dir_to) * 0.001;
+      this.car_pitch_v += this.angle_dist(this.car_pitch, this.car_pitch_to) * 0.004;
+      this.car_dir_v *= 0.965;
+      this.car_pitch_v *= 0.965;
+
       this.car_dir += this.car_dir_v;
       this.car_pitch += this.car_pitch_v;
+    } else {
+      // manual keyboard steering (A/D)
+      if (this.controller.key_left) this.car_dir_v += this.manual_turn_accel;
+      if (this.controller.key_right) this.car_dir_v -= this.manual_turn_accel;
+      this.car_dir_v *= this.manual_turn_damping;
+      this.car_dir_v = this.clamp(this.car_dir_v, -this.manual_turn_max_v, this.manual_turn_max_v);
+      if (Math.abs(this.car_dir_v) < 0.00005) this.car_dir_v = 0;
+
+      // pitch feedback for ascent/descent
+      if (this.controller.key_space) this.car_pitch_to = 0.12;
+      else if (this.controller.key_ctrl) this.car_pitch_to = -0.12;
+      else this.car_pitch_to = 0;
+
+      this.car_pitch_v += this.angle_dist(this.car_pitch, this.car_pitch_to) * 0.012;
+      this.car_pitch_v *= 0.88;
+
+      this.car_dir += this.car_dir_v;
+      this.car_pitch += this.car_pitch_v;
+
+      // in 1st person, rotate cockpit view along with car turns while keeping mouse free-look
+      if (this.cameraMode === 'first') {
+        this.camera_target.rotation.y += this.car_dir_v;
+      }
     }
+
+    /*--- UPDATE CAR POSITION & VELOCITY ---*/
+
+    // store safe position before moving (used for bouncing collision)
+    this.prevPosition.copy(this.body.position);
+
+    if (this.autopilot) {
+      let accel = this.turboActive ? this.move_accel * 3.0 : this.move_accel;
+
+      this.velocity.z -= Math.cos(-this.car_dir + Math.PI) * Math.cos(this.car_pitch) * accel;
+      this.velocity.x += Math.sin(-this.car_dir + Math.PI) * Math.cos(this.car_pitch) * accel;
+      this.velocity.y += Math.sin(this.car_pitch) * accel;
+
+      this.move_max_speed = this.walk_speed;
+      if (this.turboActive) this.move_max_speed = this.run_speed * 1.65;
+      else if (this.controller.key_up) this.move_max_speed = this.run_speed;
+      else if (this.controller.key_down) this.move_max_speed = this.brake_speed;
+      this.move_max_speed *= (1 + (-this.car_pitch / Math.PI) * 2);
+
+      if (this.move_max_speed_current < this.move_max_speed) this.move_max_speed_current = this.move_max_speed;
+      if (this.move_max_speed_current >= this.move_max_speed) this.move_max_speed_current -= this.move_accel * 2;
+
+      this.velocity.clampLength(0, this.move_max_speed_current);
+    } else {
+      const forwardX = Math.sin(this.car_dir);
+      const forwardZ = Math.cos(this.car_dir);
+      const activeMaxSpeed = this.turboActive
+        ? Math.min(this.manual_max_speed * this.turboMultiplier, this.turboMaxSpeedCap)
+        : this.manual_max_speed;
+      const accel = this.turboActive ? this.manual_accel * 2.4 : this.manual_accel;
+
+      if (this.controller.key_up || this.turboActive) {
+        this.velocity.x += forwardX * accel;
+        this.velocity.z += forwardZ * accel;
+
+        // gentle lateral grip toward heading for crisp turning
+        const horizSpeed = Math.hypot(this.velocity.x, this.velocity.z);
+        if (horizSpeed > 0.01) {
+          this.velocity.x += (forwardX * horizSpeed - this.velocity.x) * 0.15;
+          this.velocity.z += (forwardZ * horizSpeed - this.velocity.z) * 0.15;
+        }
+      } else if (this.controller.key_down) {
+        this.velocity.x -= forwardX * accel;
+        this.velocity.z -= forwardZ * accel;
+      } else {
+        // hover in place when W/S released
+        this.velocity.x *= this.manual_drag;
+        this.velocity.z *= this.manual_drag;
+        if (Math.hypot(this.velocity.x, this.velocity.z) < 0.002) {
+          this.velocity.x = 0;
+          this.velocity.z = 0;
+        }
+      }
+
+      // lock horizontal speed to activeMaxSpeed (or reverse cap)
+      const horizSpeed = Math.hypot(this.velocity.x, this.velocity.z);
+      const forwardDot = this.velocity.x * forwardX + this.velocity.z * forwardZ;
+      const maxHoriz = (this.controller.key_down && forwardDot < 0 && !this.turboActive)
+        ? Math.min(activeMaxSpeed * 0.5, 1.0)
+        : activeMaxSpeed;
+
+      if (horizSpeed > maxHoriz && horizSpeed > 0) {
+        const scale = maxHoriz / horizSpeed;
+        this.velocity.x *= scale;
+        this.velocity.z *= scale;
+      }
+
+      // vertical thrust (Space up / Ctrl down)
+      if (this.controller.key_space) {
+        this.velocity.y += this.manual_vertical_accel;
+      } else if (this.controller.key_ctrl) {
+        this.velocity.y -= this.manual_vertical_accel;
+      } else {
+        this.velocity.y *= this.manual_drag;
+        if (Math.abs(this.velocity.y) < 0.002) this.velocity.y = 0;
+      }
+      this.velocity.y = this.clamp(this.velocity.y, -this.manual_vertical_max_speed, this.manual_vertical_max_speed);
+    }
+
+    // apply movement
+    this.body.position.x += this.velocity.x;
+    this.body.position.z += this.velocity.z;
+    this.body.position.y += this.velocity.y;
+
+    // min / max altitude
+    if (this.body.position.y < 15) {
+      this.body.position.y = 15;
+      if (this.velocity.y < 0) this.velocity.y = 0;
+    }
+    if (this.body.position.y > 800) {
+      this.body.position.y = 800;
+      if (this.velocity.y > 0) this.velocity.y = 0;
+    }
+
+    /*--- BOUNCING COLLISION (NO DAMAGE / NO RESET) ---*/
+
+    if (window.game.collider.intersectsSphere(this.body.position, 1.5)) {
+      this.handleBounceCollision();
+    }
+
+    // decay impact shake
+    if (this.bounceShake > 0) {
+      this.bounceShake = Math.max(0, this.bounceShake - 0.07);
+    }
+
+    /*--- UPDATE CAR MESH, SHAKE & THRUSTER TRAILS ---*/
 
     this.car.rotation.set(0, this.car_dir, 0);
-    var forward = new Vector3(0, 0, 1);
-    var left = new Vector3(-1, 0, 0);
-    if (!this.crashed) this.car.rotateOnAxis(forward, this.car_dir_v * -20);
+    const forward = new Vector3(0, 0, 1);
+    const left = new Vector3(-1, 0, 0);
+    this.car.rotateOnAxis(forward, this.car_dir_v * -20);
     this.car.rotateOnAxis(left, this.car_pitch);
 
-    this.car.position.set(this.camera.position.x, this.camera.position.y, this.camera.position.z);
+    this.car.position.copy(this.body.position);
 
-    // shake car direction (affects direction)
-    if (!this.autopilot) {
-      let n = (this.noise_shake.noise(this.body.position.x*0.01, this.body.position.z*0.01) - 0.5);
-      this.car_dir += n*0.0015;
-      this.car_pitch += n*0.003;
+    // subtle turbulence & bounce shake
+    if (!this.autopilot && this.velocity.length() > 0.2) {
+      let n = (this.noise_shake.noise(this.body.position.x * 0.01, this.body.position.z * 0.01) - 0.5);
+      this.car_pitch += n * 0.0012;
     }
 
-    // shake car position
-    var noise = (this.noise_shake.noise(this.body.position.x*0.0005, this.body.position.z*0.0005) - 0.5);
-    var speed_noise = (this.noise_shake.noise(this.body.position.x*0.005, this.body.position.z*0.005) - 0.5);
-    var speed_noise2 = (this.noise_shake.noise(-this.body.position.x*0.005, -this.body.position.z*0.005) - 0.5);
-    var speed_factor = this.clamp( this.velocity.length() - this.walk_speed, 0, 1 );
-    this.car.position.x = this.car.position.x + noise*0.15 + speed_noise*speed_factor*0.1;
-    this.car.position.z = this.car.position.z + noise*0.15 + speed_noise2*speed_factor*0.1;
-    this.car.position.y = this.car.position.y + noise*0.25 + speed_noise*speed_factor*0.1;
+    const noise = (this.noise_shake.noise(this.body.position.x * 0.0005, this.body.position.z * 0.0005) - 0.5);
+    const speed_noise = (this.noise_shake.noise(this.body.position.x * 0.005, this.body.position.z * 0.005) - 0.5);
+    const speed_noise2 = (this.noise_shake.noise(-this.body.position.x * 0.005, -this.body.position.z * 0.005) - 0.5);
+    const speed_factor = this.clamp(this.velocity.length() - this.walk_speed, 0, 2);
+    const impactJitter = this.bounceShake * 0.5;
+
+    this.car.position.x += noise * 0.15 + speed_noise * speed_factor * 0.1 + (Math.random() - 0.5) * impactJitter;
+    this.car.position.z += noise * 0.15 + speed_noise2 * speed_factor * 0.1 + (Math.random() - 0.5) * impactJitter;
+    this.car.position.y += noise * 0.25 + speed_noise * speed_factor * 0.1 + (Math.random() - 0.5) * impactJitter;
 
     // windows
-    if (this.car_windows) this.car_windows.position.set(this.car.position.x, this.car.position.y, this.car.position.z);
-    if (this.car_windows) this.car_windows.rotation.set(this.car.rotation.x, this.car.rotation.y, this.car.rotation.z);
-
-    // light
-    this.light.position.set(this.car.position.x, this.car.position.y, this.car.position.z);
-
-    /*--- UPDATE CAR POSITION ---*/
-
-    let accel = this.controller.key_shift ? this.move_accel*2 : this.move_accel;
-
-    this.velocity.z -= Math.cos(-this.car_dir+Math.PI) * Math.cos(this.car_pitch) * accel;
-    this.velocity.x += Math.sin(-this.car_dir+Math.PI) * Math.cos(this.car_pitch) * accel;
-    this.velocity.y += Math.sin(this.car_pitch) * accel;
-
-    // max speed
-    this.move_max_speed = this.walk_speed;
-    if (this.controller.key_up || this.controller.key_shift) this.move_max_speed = this.run_speed;
-    else if (this.controller.key_down) this.move_max_speed = this.brake_speed;
-    this.move_max_speed *= ( 1 + (-this.car_pitch / Math.PI ) * 2 );
-		if (this.move_max_speed_current < this.move_max_speed) this.move_max_speed_current = this.move_max_speed;
-		if (this.move_max_speed_current >= this.move_max_speed) this.move_max_speed_current -= this.move_accel*2;
-
-    // enforce max speed
-    this.velocity.clampLength(0, this.move_max_speed_current);
-
-    // update body position
-    if (!this.crashed) {
-      this.body.position.x += this.velocity.x;
-      this.body.position.z += this.velocity.z;
-      this.body.position.y += this.velocity.y;
+    if (this.car_windows) {
+      this.car_windows.position.copy(this.car.position);
+      this.car_windows.rotation.copy(this.car.rotation);
     }
 
-    // min max altitude
+    // thruster trails & light
+    const speedLen = this.velocity.length();
+    const trailLen = this.turboActive
+      ? 6.5 + speedLen * 2.2 + Math.random() * 1.5
+      : Math.max(0.01, speedLen * 1.4);
+    const trailOpacity = this.turboActive
+      ? 0.85
+      : this.clamp((speedLen - 0.15) * 0.35, 0, 0.45);
 
-    if (this.body.position.y<15) {
-      this.body.position.y = 15;
+    this.thrusterMat.opacity = trailOpacity;
+    this.thrusterMat.color.copy(this.turboActive ? this.colorTurbo : this.colorCyan);
+    const trailScaleXY = this.turboActive ? 1.45 : 0.9;
+    this.thrusterLeft.scale.set(trailScaleXY, trailScaleXY, trailLen);
+    this.thrusterRight.scale.set(trailScaleXY, trailScaleXY, trailLen);
+
+    this.light.position.copy(this.car.position);
+    this.light.color.copy(this.turboActive ? this.colorTurbo : this.colorCyan);
+    this.light.intensity = this.turboActive ? 1.4 : 0.25;
+
+    /*--- UPDATE CAMERA ---*/
+
+    let movementX = this.clamp(this.controller.mouse_move_x, -this.max_look_speed, this.max_look_speed);
+    let movementY = this.clamp(this.controller.mouse_move_y, -this.max_look_speed, this.max_look_speed);
+
+    // zoom + dynamic turbo FOV
+    let mouse_wheel_delta = this.controller.get_mouse_wheel();
+    if (mouse_wheel_delta !== 0) {
+      this.camera_fov_to += mouse_wheel_delta * 0.05;
+      this.camera_fov_to = this.clamp(this.camera_fov_to, 30, 75);
     }
-    if (this.body.position.y>800) {
-      this.body.position.y = 800;
-    }
+    const baseFov = this.cameraMode === 'third' ? Math.max(this.camera_fov_to, 60) : this.camera_fov_to;
+    const targetFov = baseFov + (this.turboActive ? this.turboFovBoost : 0);
+    this.camera.fov += (targetFov - this.camera.fov) * 0.12;
+    this.camera.updateProjectionMatrix();
 
-    /*--- COLLISION ---*/
+    if (this.cameraMode === 'first') {
+      // pitch
+      this.camera_target.rotation.x -= movementY * this.mouse_sensitivity;
+      this.camera_target.rotation.x = this.clamp(this.camera_target.rotation.x, -Math.PI / 2 + 0.1, Math.PI / 2 - 0.1);
+      // yaw
+      this.camera_target.rotation.y -= movementX * this.mouse_sensitivity;
 
-    if (!this.crashed) {
-      if (window.game.collider.intersectsSphere(this.body.position, 1)) {
-
-        this.crashed = true;
-        document.getElementById('crashMessage').style.display = 'flex';
-
-        if (this.soundCrash) this.soundCrash.play();
-
-        setTimeout( () => {
-
-          this.crashed = false;
-          document.getElementById('crashMessage').style.display = 'none';
-
-          this.car_dir = 0;
-          this.car_dir_v = 0;
-          this.car_dir_to = 0;
-          this.car_pitch = 0;
-          this.car_pitch_v = 0;
-          this.car_pitch_to = 0;
-
-          this.velocity.set(0, 0, 0);
-
-          this.camera.rotation.x = 0;
-          this.camera.rotation.y = Math.PI;
-          this.camera_target.rotation.x = this.camera.rotation.x;
-          this.camera_target.rotation.y = this.camera.rotation.y;
-
-          // this.body.position.x = ( Math.round(this.body.position.x / window.game.cityBlockSize) * window.game.cityBlockSize ) - window.game.roadWidth/2;
-          this.body.position.x = -window.game.roadWidth/2;
-          this.body.position.z = 0;
-          if (this.body.position.y<150) this.body.position.y = 150;
-
-        }, 2000);
+      // position inside cockpit
+      this.camera.position.copy(this.body.position);
+      if (this.bounceShake > 0) {
+        this.camera.position.x += (Math.random() - 0.5) * this.bounceShake * 0.4;
+        this.camera.position.y += (Math.random() - 0.5) * this.bounceShake * 0.4;
       }
+
+      // roll & smooth look
+      this.camera_target.rotation.z = -this.angle_dist(this.camera_target.rotation.y, this.camera.rotation.y) * this.look_roll_factor;
+      this.camera.quaternion.slerp(this.camera_target.quaternion, this.look_smooth);
+    } else {
+      // 3rd person chase camera with mouse orbit
+      this.orbitYaw -= movementX * this.mouse_sensitivity * 1.4;
+      this.orbitPitch += movementY * this.mouse_sensitivity * 1.2;
+      this.orbitPitch = this.clamp(this.orbitPitch, -0.22, 0.65);
+
+      const camAngle = this.car_dir + this.orbitYaw;
+      const chaseDist = 11.5 + (this.turboActive ? 2.4 : 0);
+      const horizDist = chaseDist * Math.cos(this.orbitPitch);
+      const chaseHeight = 2.8 + Math.sin(this.orbitPitch) * chaseDist;
+
+      this.thirdPersonPos.set(
+        this.body.position.x - Math.sin(camAngle) * horizDist,
+        this.body.position.y + chaseHeight,
+        this.body.position.z - Math.cos(camAngle) * horizDist
+      );
+
+      this.camera.position.lerp(this.thirdPersonPos, 0.16);
+      if (this.bounceShake > 0) {
+        this.camera.position.x += (Math.random() - 0.5) * this.bounceShake * 0.5;
+        this.camera.position.y += (Math.random() - 0.5) * this.bounceShake * 0.5;
+      }
+
+      this.lookTarget.set(
+        this.body.position.x + Math.sin(this.car_dir) * 4,
+        this.body.position.y + 0.3,
+        this.body.position.z + Math.cos(this.car_dir) * 4
+      );
+      this.camera.lookAt(this.lookTarget);
     }
 
     /*--- UPDATE AUDIO ---*/
 
-    if (this.soundWind) this.soundWind.setVolume( this.clamp( this.velocity.length() - this.walk_speed, 0, 1 ) );
+    if (this.soundWind) {
+      const windVol = this.turboActive
+        ? 1.0
+        : this.clamp(speedLen - this.walk_speed * 0.7, 0, 0.85);
+      this.soundWind.setVolume(windVol);
+      if (this.soundWind.buffer && typeof this.soundWind.setPlaybackRate === 'function') {
+        const targetRate = this.turboActive ? 1.38 : 1.0 + this.clamp(speedLen * 0.08, 0, 0.2);
+        this.soundWind.setPlaybackRate(targetRate);
+      }
+    }
     if (this.soundStress) {
-      this.soundStress.setVolume( this.clamp( Math.max(Math.abs(this.car_dir_v), Math.abs(this.car_pitch_v)) * 40, 0, 1 ) );
+      const turnStress = Math.max(Math.abs(this.car_dir_v), Math.abs(this.car_pitch_v)) * 40;
+      const turboStress = this.turboActive ? 0.55 : 0;
+      this.soundStress.setVolume(this.clamp(Math.max(turnStress, turboStress), 0, 1));
     }
 
-	}
+    /*--- UPDATE HUD ---*/
 
-	// window resize callback
-	onWindowResize() {
-		this.camera.aspect = window.innerWidth / window.innerHeight;
-		this.camera.updateProjectionMatrix();
-	}
+    if (this.hudModeEl) {
+      this.hudModeEl.textContent = this.autopilot ? 'AUTOPILOT' : 'MANUAL';
+      this.hudModeEl.className = this.autopilot ? 'c1' : 'c2';
+    }
+    if (this.hudCamEl) {
+      this.hudCamEl.textContent = this.cameraMode === 'first' ? '1ST PERSON' : '3RD PERSON';
+    }
+    if (this.hudSpeedEl) {
+      this.hudSpeedEl.textContent = Math.round(speedLen * 100);
+    }
+    if (this.hudMaxSpeedEl) {
+      const activeMax = this.autopilot
+        ? this.move_max_speed_current
+        : (this.turboActive
+            ? Math.min(this.manual_max_speed * this.turboMultiplier, this.turboMaxSpeedCap)
+            : this.manual_max_speed);
+      this.hudMaxSpeedEl.textContent = Math.round(activeMax * 100);
+    }
+    if (this.hudAltEl) {
+      this.hudAltEl.textContent = Math.round(this.body.position.y);
+    }
+    if (this.hudTurboBarEl) {
+      this.hudTurboBarEl.style.width = Math.round(this.turbo) + '%';
+      this.hudTurboBarEl.classList.toggle('active', this.turboActive);
+      this.hudTurboBarEl.classList.toggle('cooldown', this.turboCooldown);
+    }
+    if (this.hudTurboValEl) {
+      this.hudTurboValEl.textContent = Math.round(this.turbo) + '%';
+    }
+    if (this.turboOverlayEl) {
+      this.turboOverlayEl.classList.toggle('active', this.turboActive);
+    }
 
-	/*----- UTILS -----*/
-
-	// shortest signed distance between two angles (radians)
-	angle_dist(a, b) {
-		var posDist, negDist;
-		a = this.fix_angle(a);
-		b = this.fix_angle(b);
-		if (b > a) {
-		  posDist = b - a;
-		  negDist = a + ((Math.PI*2)-b);
-		}
-		else {
-		  posDist = b + ((Math.PI*2)-a);
-		  negDist = a - b;
-		}
-		if (posDist < negDist) {
-		  return posDist;
-		}
-		else {
-		  return -negDist;
-		}
   }
 
-  // ensures angle is between 0 and 360 (radians)
+  handleBounceCollision() {
+    const moveVec = new Vector3().subVectors(this.body.position, this.prevPosition);
+    const moveLen = moveVec.length();
+
+    // revert to last safe position
+    this.body.position.copy(this.prevPosition);
+
+    let normal = null;
+    if (moveLen > 0.0001) {
+      const rayDir = moveVec.clone().normalize();
+      const hits = window.game.collider.raycast(this.prevPosition, rayDir);
+      if (hits && hits.length > 0 && hits[0].face) {
+        normal = hits[0].face.normal.clone().transformDirection(hits[0].object.matrixWorld).normalize();
+      }
+    }
+
+    if (normal) {
+      this.velocity.reflect(normal).multiplyScalar(0.6);
+      // guarantee a clean push-off so the car never gets stuck on a surface
+      if (this.velocity.dot(normal) < 0.4) {
+        this.velocity.addScaledVector(normal, 0.45);
+      }
+      this.body.position.addScaledVector(normal, 1.2);
+    } else {
+      // fallback push-back opposite to velocity
+      const fallbackDir = moveLen > 0.0001
+        ? moveVec.clone().normalize().negate()
+        : new Vector3(-Math.sin(this.car_dir), 0, -Math.cos(this.car_dir));
+      this.velocity.copy(fallbackDir).multiplyScalar(Math.max(this.velocity.length() * 0.6, 0.45));
+      this.body.position.addScaledVector(fallbackDir, 1.2);
+    }
+
+    this.bounceShake = 1.0;
+
+    // play soft impact sound with cooldown to prevent audio spam
+    const now = performance.now();
+    if (this.soundCrash && (now - this.lastBounceTime > 350)) {
+      this.lastBounceTime = now;
+      if (this.soundCrash.isPlaying) this.soundCrash.stop();
+      this.soundCrash.setVolume(0.55);
+      this.soundCrash.play();
+    }
+  }
+
+  // window resize callback
+  onWindowResize() {
+    this.camera.aspect = window.innerWidth / window.innerHeight;
+    this.camera.updateProjectionMatrix();
+  }
+
+  /*----- UTILS -----*/
+
+  angle_dist(a, b) {
+    var posDist, negDist;
+    a = this.fix_angle(a);
+    b = this.fix_angle(b);
+    if (b > a) {
+      posDist = b - a;
+      negDist = a + ((Math.PI * 2) - b);
+    } else {
+      posDist = b + ((Math.PI * 2) - a);
+      negDist = a - b;
+    }
+    if (posDist < negDist) {
+      return posDist;
+    } else {
+      return -negDist;
+    }
+  }
+
   fix_angle(a) {
-  	return a - (Math.PI*2)*Math.floor(a/(Math.PI*2));
+    return a - (Math.PI * 2) * Math.floor(a / (Math.PI * 2));
   }
 
   clamp(num, min, max) {

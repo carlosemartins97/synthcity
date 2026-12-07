@@ -1,0 +1,45 @@
+# SynthCity — Roadmap de Funcionalidades
+
+Registro das melhorias planejadas e implementadas neste fork para tornar o **SynthCity** mais divertido, interativo e fácil de evoluir.
+
+---
+
+## Concluído
+
+### Controle Manual Completo por Teclado + Mini-HUD
+- [x] Alternância entre **Autopilot** e **Manual** com a tecla `X`.
+- [x] No modo manual, o carro permanece **parado em hover** quando nenhuma tecla de movimento está pressionada.
+- [x] Movimentação com `W`/`S` (frente/ré) e esterçamento com `A`/`D` (com *banking* e acompanhamento de câmera mantendo o mouse livre para olhar ao redor).
+- [x] Controle vertical com `Space` (subir) e `Ctrl` (descer) com feedback de inclinação.
+- [x] Trava de velocidade máxima ao pressionar `W`, com ajuste dinâmico via `Q`/`E`, presets `1`/`2`/`3` e boost temporário no `Shift`.
+- [x] Mini-HUD cyberpunk exibindo modo atual, velocidade, limite de velocidade máxima e altitude.
+- [x] Atualização da lista de controles no terminal (`js/ui-v3.js`) e reset seguro de teclas ao sair do Pointer Lock (`Esc`).
+- [x] Documentação de arquitetura ([ARCHITECTURE.md](./ARCHITECTURE.md)) e roadmap ([ROADMAP.md](./ROADMAP.md)).
+
+---
+
+### Experiência de Voo, HUD, Clima e Colisão
+- [x] **HUD diegético cyberpunk completo:** velocímetro, limite `MAX`, altitude, modo (`AUTOPILOT`/`MANUAL`), câmera (`1ST`/`3RD`), barra de Turbo, horário/clima e nome da música/artista tocando no rádio.
+- [x] **Rádio aprimorado:** exibição de título/artista no HUD + tecla `[` para faixa anterior (`]` próxima, `P` pausa).
+- [x] **Turbo (Nitro) com recarga (`Shift`):** barra de energia 0–100% com cooldown, FOV dinâmico, rastros de luz neon nos propulsores traseiros, overlay de velocidade e áudio intensificado.
+- [x] **Câmera 1ª e 3ª pessoa (`V` / `C`):** alternância entre cockpit e câmera *chase* orbitável atrás do spinner.
+- [x] **Seletor de Clima e Horário (`T` / `G` e `#settings`):** modos `Night`, `Day`, `Dynamic` (ciclo contínuo) e climas `Clear`, `Rain` (partículas infinitas) e `Storm` (chuva intensa + relâmpagos).
+- [x] **Colisão com Bouncing:** ricochete suave ao bater em prédios sem dano, sem tela de crash e sem resetar a posição do carro.
+- [x] **Documentação de Gameplay:** criado [GAMEPLAY.md](./GAMEPLAY.md) com tabela completa de controles e mecânicas.
+
+---
+
+## Próximas Sugestões (Priorização Aberta)
+
+### 1. Modos de Gameplay e Pontuação
+- **Anéis / Checkpoints Neon (Arcade):** portais luminosos gerados à frente para passar por dentro em sequência, somando pontos, combo e tempo extra.
+- **Sistema de Near-Miss:** pontuar quando o jogador passa raspando em prédios ou tráfego aéreo em alta velocidade.
+- **Modo Entrega (Courier):** um feixe vertical (beacon) aparece em um ponto distante da cidade; chegar antes do tempo acabar gera créditos/pontos.
+- **High Score local:** salvar melhores pontuações no `localStorage` por seed.
+
+### 2. Alertas e Feedback de Voo
+- **Indicador de proximidade / radar:** usar `Collider.raycast` para mostrar alerta visual antes de encostar em um prédio.
+- **Som de trovão** sincronizado com os relâmpagos no modo `Storm`.
+
+### 3. Developer Experience (DX)
+- Automatizar a atualização do bundle em `index.html` (ex.: `html-webpack-plugin` ou script de build/dev com `webpack-dev-server` e live reload).

@@ -16,6 +16,8 @@ class PlayerController {
 		this.key_up = false;
 
 		this.key_shift = false;
+		this.key_space = false;
+		this.key_ctrl = false;
 
     this.key_plus = false;
     this.key_minus = false;
@@ -24,6 +26,12 @@ class PlayerController {
     this.key_r = false;
 		this.key_pressed_f = false;
 		this.key_pressed_r = false;
+		this.key_pressed_q = false;
+		this.key_pressed_e = false;
+		this.key_pressed_x = false;
+		this.key_pressed_camera = false;
+		this.key_pressed_t = false;
+		this.key_pressed_g = false;
     this.key_pressed_right_bracket = false;
 		this.key_pressed_left_bracket = false;
     this.key_pressed_p = false;
@@ -54,6 +62,12 @@ class PlayerController {
 		this.mouse_move_y = 0;
 		this.key_pressed_f = false;
 		this.key_pressed_r = false;
+		this.key_pressed_q = false;
+		this.key_pressed_e = false;
+		this.key_pressed_x = false;
+		this.key_pressed_camera = false;
+		this.key_pressed_t = false;
+		this.key_pressed_g = false;
     this.key_pressed_right_bracket = false;
 		this.key_pressed_left_bracket = false;
     this.key_pressed_p = false;
@@ -62,6 +76,24 @@ class PlayerController {
 		this.key_pressed_2 = false;
 		this.key_pressed_3 = false;
 		this.mb_left_released = false;
+	}
+
+	reset() {
+		this.key_right = false;
+		this.key_down = false;
+		this.key_left = false;
+		this.key_up = false;
+		this.key_shift = false;
+		this.key_space = false;
+		this.key_ctrl = false;
+		this.key_plus = false;
+		this.key_minus = false;
+		this.key_f = false;
+		this.key_r = false;
+		this.mb_left = false;
+		this.mb_middle = false;
+		this.mb_right = false;
+		this.update();
 	}
 
   on_mouse_wheel(event) {
@@ -105,8 +137,14 @@ class PlayerController {
 		      this.key_up = true;
 		      break;
 				case 'ShiftLeft': //shift
+				case 'ShiftRight':
 		      this.key_shift = true;
 		      break;
+				case 'ControlLeft': //ctrl
+				case 'ControlRight':
+					event.preventDefault();
+					this.key_ctrl = true;
+					break;
         case 'Equal': //plus
 		      this.key_plus = true;
 		      break;
@@ -122,8 +160,29 @@ class PlayerController {
         case 'KeyP': //p
 		      this.key_pressed_p = true;
 		      break;
+				case 'KeyQ': //q
+					this.key_pressed_q = true;
+					break;
+				case 'KeyE': //e
+					this.key_pressed_e = true;
+					break;
+				case 'KeyX': //x
+					if (!event.repeat) this.key_pressed_x = true;
+					break;
+				case 'KeyV': //v or c for camera toggle
+				case 'KeyC':
+					if (!event.repeat) this.key_pressed_camera = true;
+					break;
+				case 'KeyT': //t for time of day
+					if (!event.repeat) this.key_pressed_t = true;
+					break;
+				case 'KeyG': //g for weather
+					if (!event.repeat) this.key_pressed_g = true;
+					break;
         case 'Space': //space
-		      this.key_pressed_space = true;
+					event.preventDefault();
+					if (!event.repeat) this.key_pressed_space = true;
+					this.key_space = true;
 		      break;
 		    case 'KeyF': //f
 		      this.key_f = true;
@@ -153,8 +212,16 @@ class PlayerController {
 		      this.key_up = false;
 		      break;
 				case 'ShiftLeft': //shift
+				case 'ShiftRight':
 		      this.key_shift = false;
 		      break;
+				case 'ControlLeft': //ctrl
+				case 'ControlRight':
+					this.key_ctrl = false;
+					break;
+				case 'Space': //space
+					this.key_space = false;
+					break;
         case 'Equal': //plus
 		      this.key_plus = false;
 		      break;
