@@ -25,6 +25,8 @@ export class SpinnerPreview {
     const materials = [stock.materials[0], stock.materials[1].clone()];
     this.skin = materials[1];
     const model = new Mesh(stock.body, materials);
+    this.fittings = new Mesh(stock.fittings, stock.fittingMaterial);
+    model.add(this.fittings);
     this.model = model;
     this.scene.add(model);
 
@@ -67,6 +69,8 @@ export class SpinnerPreview {
       this.model.material[0] = variant.materials[0];
       this.model.geometry = variant.body;
       this.windows.geometry = variant.canopy;
+      this.fittings.geometry = variant.fittings;
+      this.fittings.material = variant.fittingMaterial;
       this.trails.forEach((trail, index) => trail.position.fromArray(variant.thrusters[index]));
       new Box3().setFromObject(this.model).getCenter(this.center);
       this.vehicleId = vehicleId;

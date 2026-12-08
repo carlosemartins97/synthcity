@@ -1,5 +1,5 @@
 import { SpinnerCockpit } from './SpinnerCockpit.js';
-import { buildSpinnerModel } from './SpinnerModels.js';
+import { buildCourierRack, buildSpinnerModel } from './SpinnerModels.js';
 import { getSpinner, getSpinnerTurbo, TURBO_DRAIN_PER_SECOND } from '../data/spinner_vehicles.js';
 import { getSpinnerLoadout } from '../data/spinner_cosmetics.js';
 import { PARTS_FACTORY } from '../data/commerce.js';
@@ -179,6 +179,12 @@ class PlayerCar {
         windowMaterial: windowsMat, thrusters: [[-1.42, -0.36, -2.95], [0.16, -0.36, -2.95]]
       }
     };
+    this.exteriorLamps = new MeshBasicMaterial({vertexColors:true, toneMapped:false});
+    this.cargoFinish = new MeshPhongMaterial({color:0x9b7661, shininess:12});
+    this.spinnerModels.courier.fittings = buildCourierRack();
+    this.spinnerModels.courier.fittingMaterial = this.cargoFinish;
+    this.exteriorFittings = new Mesh(this.spinnerModels.courier.fittings, this.cargoFinish);
+    this.car.add(this.exteriorFittings);
     this.vehicle = getSpinner('courier');
     if (this.car) this.scene.add(this.car);
     if (this.car_windows) this.scene.add(this.car_windows);
@@ -701,6 +707,7 @@ class PlayerCar {
     const insideNewCockpit = this.cameraMode === 'first' && this.cockpit.active !== null;
     this.car.layers.set(insideNewCockpit ? 1 : 0);
     this.car_windows.visible = !insideNewCockpit;
+    this.exteriorFittings.visible = this.cameraMode !== 'first';
     this.cockpit.root.visible = insideNewCockpit;
     if (insideNewCockpit) this.cockpit.update(this, elapsed);
 
@@ -1089,6 +1096,7 @@ class PlayerCar {
       const variant = buildSpinnerModel(key);
       this.spinnerModels[key] = {
         ...variant,
+        fittings: variant.lamps, fittingMaterial: this.exteriorLamps,
         materials: [
           new MeshPhongMaterial({ color: variant.trim, shininess: 26 }),
           new MeshPhongMaterial({ color: 0xffffff, shininess: 25 })
@@ -1105,6 +1113,8 @@ class PlayerCar {
     const model = this.getSpinnerModel(this.vehicle.id);
     this.car.geometry = model.body;
     this.car.material = model.materials;
+    this.exteriorFittings.geometry = model.fittings;
+    this.exteriorFittings.material = model.fittingMaterial;
     this.car_windows.geometry = model.canopy;
     this.car_windows.material = model.windowMaterial;
     this.thrusterLeft.position.fromArray(model.thrusters[0]);
