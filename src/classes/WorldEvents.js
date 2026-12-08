@@ -9,7 +9,10 @@ import {
   PlaneGeometry,
   MeshPhongMaterial,
   MeshBasicMaterial,
-  PointLight,
+  ShaderMaterial,
+  AdditiveBlending,
+  Color,
+  AudioContext as ThreeAudioContext,
   DoubleSide
 } from 'three';
 
@@ -27,18 +30,22 @@ class WorldEvents {
     this.blimps = [];
     this.initBlimps();
 
-    // 2. Aerial Police Chase event state
+    // 2. Aerial Police Chase event state (pre-allocated pool -> zero mid-flight mesh/light/shader creation!)
     this.chase = null;
     this.nextChaseTimer = 18 + Math.random() * 14;
     this.sirenCtx = null;
     this.sirenOsc = null;
     this.sirenGain = null;
     this.sirenPhase = 0;
+    this.chasePool = null;
+    this.initChasePool();
 
-    // 3. Optional S.O.S. Lost Cargo event state
-    this.lostCargo = null; // { x, y, z, timeLeft, group, crate, ring, beamOuterMat, beamInnerMat }
+    // 3. Optional S.O.S. Lost Cargo event state (pre-allocated pool -> zero mid-flight allocations!)
+    this.lostCargo = null;
     this.nextCargoTimer = 22 + Math.random() * 15;
     this.pulseTime = 0;
+    this.cargoPool = null;
+    this.initCargoPool();
 
     // District border notification tracking
     this.currentDistrictId = null;
@@ -59,8 +66,8 @@ class WorldEvents {
     const hullGeo = new SphereGeometry(1, 14, 10);
     const hullMat = new MeshPhongMaterial({ color: 0x161a28, shininess: 20 });
     const adGeo = new PlaneGeometry(56, 16);
-    const coneGeo = new ConeGeometry(34, 175, 14, 1, true);
-    coneGeo.translate(0, -87.5, 0);
+    const coneGeo = new ConeGeometry(38, 185, 24, 1, true);
+    coneGeo.translate(0, -92.5, 0); // apex at y=0 (uv.y=1), widens downward to y=-185 (uv.y=0)
 
     for (let i = 0; i < configs.length; i++) {
       const cfg = configs[i];
@@ -95,16 +102,51 @@ class WorldEvents {
       adRight.rotation.y = -Math.PI / 2;
       group.add(adRight);
 
-      // Sweeping searchlight cone underneath
-      const coneMat = new MeshBasicMaterial({
-        color: cfg.color,
+      // Ultra-soft volumetric searchlight shader (Fresnel edge fade + smooth vertical dissipation, zero hard cone!)
+      const softTint = new Color(cfg.color).multiplyScalar(0.55);
+      const coneMat = new ShaderMaterial({
+        uniforms: {
+          uColor: { value: softTint },
+          uIntensity: { value: 0.068 }
+        },
+        vertexShader: `
+          varying vec2 vUv;
+          varying vec3 vNormalView;
+          varying vec3 vViewPos;
+          void main() {
+            vUv = uv;
+            vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+            vViewPos = mvPos.xyz;
+            vNormalView = normalize(normalMatrix * normal);
+            gl_Position = projectionMatrix * mvPos;
+          }
+        `,
+        fragmentShader: `
+          varying vec2 vUv;
+          varying vec3 vNormalView;
+          varying vec3 vViewPos;
+          uniform vec3 uColor;
+          uniform float uIntensity;
+          void main() {
+            float t = clamp(1.0 - vUv.y, 0.0, 1.0);
+            float nearFade = smoothstep(0.0, 0.11, t);
+            float farFade = pow(1.0 - t, 2.4);
+            vec3 n = normalize(vNormalView);
+            vec3 v = normalize(-vViewPos);
+            float edge = pow(abs(dot(n, v)), 2.55);
+            float camFade = smoothstep(8.0, 28.0, length(vViewPos));
+            float alpha = nearFade * farFade * edge * camFade * uIntensity;
+            if (alpha < 0.001) discard;
+            gl_FragColor = vec4(uColor, alpha);
+          }
+        `,
         transparent: true,
-        opacity: 0.065,
         depthWrite: false,
-        side: DoubleSide
+        side: DoubleSide,
+        blending: AdditiveBlending
       });
       const searchlight = new Mesh(coneGeo, coneMat);
-      searchlight.position.set(0, -10, 12);
+      searchlight.position.set(0, -9.5, 10);
       group.add(searchlight);
 
       group.position.set(cfg.ox, cfg.y, cfg.oz);
@@ -114,6 +156,7 @@ class WorldEvents {
       this.blimps.push({
         group,
         searchlight,
+        coneMat,
         speed: cfg.speed,
         dir: cfg.dir,
         y: cfg.y,
@@ -123,12 +166,22 @@ class WorldEvents {
   }
 
   updateBlimps(dt, playerPos) {
+    const dayFactor = (window.game && window.game.weather) ? window.game.weather.dayFactor : 0;
+    const rainFactor = (window.game && window.game.weather) ? window.game.weather.rainIntensity : 0;
+    const nightFactor = 1.0 - dayFactor;
+    const beamIntensity = 0.005 + nightFactor * (0.064 + rainFactor * 0.032);
+
     for (let i = 0; i < this.blimps.length; i++) {
       const b = this.blimps[i];
       b.phase += dt * 0.7;
       b.group.position.x += Math.sin(b.dir) * b.speed;
       b.group.position.z += Math.cos(b.dir) * b.speed;
       b.group.position.y = b.y + Math.sin(b.phase * 0.5) * 4;
+
+      if (b.coneMat) {
+        b.coneMat.uniforms.uIntensity.value = beamIntensity;
+        b.searchlight.visible = nightFactor > 0.05;
+      }
 
       // Gently sweep searchlight across buildings below
       b.searchlight.rotation.z = Math.sin(b.phase) * 0.35;
@@ -151,12 +204,63 @@ class WorldEvents {
      2. AERIAL POLICE CHASE (SPINNER CHASE + SIREN)
      ========================================================= */
 
+  initChasePool() {
+    const carGeo = this.assets ? this.assets.getModel('car_03') : new BoxGeometry(3, 1.5, 6);
+    const carMat = this.assets ? this.assets.getMaterial('cars') : new MeshBasicMaterial({ color: 0xffffff });
+
+    const fugitive = new Group();
+    fugitive.add(new Mesh(carGeo, carMat));
+    const fugTrailGeo = new CylinderGeometry(0.18, 0.02, 24, 5, 1, true);
+    fugTrailGeo.rotateX(Math.PI / 2);
+    const fugTrail = new Mesh(
+      fugTrailGeo,
+      new MeshBasicMaterial({ color: 0xffaa00, transparent: true, opacity: 0.65, depthWrite: false })
+    );
+    fugTrail.position.z = -14;
+    fugitive.add(fugTrail);
+    fugitive.visible = false;
+    this.scene.add(fugitive);
+
+    const barGeo = new BoxGeometry(1.1, 0.55, 0.9);
+    const haloGeo = new SphereGeometry(3.8, 10, 8);
+    const cops = [];
+    for (let i = 0; i < 2; i++) {
+      const cop = new Group();
+      cop.add(new Mesh(carGeo, carMat));
+
+      const redBar = new Mesh(barGeo, new MeshBasicMaterial({ color: 0xff1133 }));
+      redBar.position.set(-0.7, 1.2, 0);
+      cop.add(redBar);
+
+      const blueBar = new Mesh(barGeo, new MeshBasicMaterial({ color: 0x0088ff }));
+      blueBar.position.set(0.7, 1.2, 0);
+      cop.add(blueBar);
+
+      // Soft unlit additive strobe halo (zero PointLight -> NEVER triggers WebGL shader recompilation!)
+      const strobeHaloMat = new MeshBasicMaterial({
+        color: 0xff1133,
+        transparent: true,
+        opacity: 0.14,
+        blending: AdditiveBlending,
+        depthWrite: false
+      });
+      const strobeHalo = new Mesh(haloGeo, strobeHaloMat);
+      strobeHalo.position.set(0, 1.4, 0);
+      cop.add(strobeHalo);
+
+      cop.visible = false;
+      this.scene.add(cop);
+      cops.push({ group: cop, redBar, blueBar, strobeHaloMat });
+    }
+
+    this.chasePool = { fugitive, cops };
+  }
+
   spawnPoliceChase(playerPos) {
-    if (!this.mapSystem) return;
+    if (!this.mapSystem || !this.chasePool) return;
     const cell = this.mapSystem.cellSize;
     const halfRoad = this.mapSystem.roadWidth * 0.5;
 
-    // Pick a nearby avenue (1-2 blocks offset from player so you see/hear them blast past!)
     const pIx = Math.round((playerPos.x + halfRoad) / cell);
     const pIz = Math.round((playerPos.z + halfRoad) / cell);
     const alongZ = Math.random() < 0.5;
@@ -181,52 +285,22 @@ class WorldEvents {
     }
 
     const alt = 44 + Math.random() * 28;
-    const carGeo = this.assets ? this.assets.getModel('car_03') : new BoxGeometry(3, 1.5, 6);
-    const carMat = this.assets ? this.assets.getMaterial('cars') : new MeshBasicMaterial({ color: 0xffffff });
+    const { fugitive, cops } = this.chasePool;
 
-    // Fugitive car (amber/magenta trail)
-    const fugitive = new Group();
-    const fugMesh = new Mesh(carGeo, carMat);
-    fugitive.add(fugMesh);
-    const fugTrailGeo = new CylinderGeometry(0.18, 0.02, 24, 5, 1, true);
-    fugTrailGeo.rotateX(Math.PI / 2);
-    const fugTrail = new Mesh(fugTrailGeo, new MeshBasicMaterial({ color: 0xffaa00, transparent: true, opacity: 0.65, depthWrite: false }));
-    fugTrail.position.z = -14;
-    fugitive.add(fugTrail);
     fugitive.position.set(startX, alt, startZ);
     fugitive.rotation.y = heading;
-    this.scene.add(fugitive);
+    fugitive.visible = true;
 
-    // Two Police Spinners with alternating red/blue strobe lightbars
-    const cops = [];
     for (let i = 0; i < 2; i++) {
-      const cop = new Group();
-      const copMesh = new Mesh(carGeo, carMat);
-      cop.add(copMesh);
-
-      const redMat = new MeshBasicMaterial({ color: 0xff1133 });
-      const blueMat = new MeshBasicMaterial({ color: 0x0088ff });
-      const redBar = new Mesh(new BoxGeometry(1.1, 0.55, 0.9), redMat);
-      redBar.position.set(-0.7, 1.2, 0);
-      cop.add(redBar);
-      const blueBar = new Mesh(new BoxGeometry(1.1, 0.55, 0.9), blueMat);
-      blueBar.position.set(0.7, 1.2, 0);
-      cop.add(blueBar);
-
-      const strobeLight = new PointLight(0xff1133, 6, 45);
-      strobeLight.position.set(0, 2, 0);
-      cop.add(strobeLight);
-
       const lag = 34 + i * 26;
       const sideOff = i === 0 ? -3.5 : 3.5;
-      cop.position.set(
+      cops[i].group.position.set(
         startX - Math.sin(heading) * lag + Math.cos(heading) * sideOff,
         alt + (i === 0 ? 1.5 : -1.5),
         startZ - Math.cos(heading) * lag - Math.sin(heading) * sideOff
       );
-      cop.rotation.y = heading;
-      this.scene.add(cop);
-      cops.push({ group: cop, redBar, blueBar, strobeLight });
+      cops[i].group.rotation.y = heading;
+      cops[i].group.visible = true;
     }
 
     this.chase = {
@@ -270,7 +344,7 @@ class WorldEvents {
       const isRed = (i % 2 === 0) ? c.strobeFlip : !c.strobeFlip;
       cop.redBar.visible = isRed;
       cop.blueBar.visible = !isRed;
-      cop.strobeLight.color.setHex(isRed ? 0xff1133 : 0x0088ff);
+      cop.strobeHaloMat.color.setHex(isRed ? 0xff1133 : 0x0088ff);
 
       const d = Math.hypot(cop.group.position.x - playerPos.x, cop.group.position.z - playerPos.z);
       if (d < minDist) minDist = d;
@@ -279,9 +353,9 @@ class WorldEvents {
     this.updateSirenAudio(dt, minDist);
 
     if (c.life <= 0 || minDist > 1300) {
-      this.scene.remove(c.fugitive);
+      c.fugitive.visible = false;
       for (let i = 0; i < c.cops.length; i++) {
-        this.scene.remove(c.cops[i].group);
+        c.cops[i].group.visible = false;
       }
       this.chase = null;
       this.stopSiren();
@@ -303,9 +377,7 @@ class WorldEvents {
 
     try {
       if (!this.sirenCtx) {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return;
-        this.sirenCtx = new AudioCtx();
+        this.sirenCtx = ThreeAudioContext.getContext();
       }
       if (this.sirenCtx.state === 'suspended') {
         this.sirenCtx.resume().catch(() => {});
@@ -354,27 +426,11 @@ class WorldEvents {
      3. OPTIONAL S.O.S. LOST CARGO EVENT
      ========================================================= */
 
-  spawnLostCargo(playerPos) {
-    if (!this.mapSystem) return;
-    const start = this.mapSystem.worldToIntersection(playerPos.x, playerPos.z);
-
-    // Pick a clear avenue intersection 4-6 blocks away strictly inside the 6km city
-    const maxIdx = CITY_HALF_BLOCKS - 2;
-    let gx = Math.max(-maxIdx, Math.min(maxIdx, start.ix + (Math.random() < 0.5 ? 1 : -1) * (2 + Math.floor(Math.random() * 3))));
-    let gz = Math.max(-maxIdx, Math.min(maxIdx, start.iz + (Math.random() < 0.5 ? 1 : -1) * (2 + Math.floor(Math.random() * 3))));
-    let guard = 0;
-    while (this.mapSystem.isIntersectionBlockedByMega(gx, gz) && guard < 6) {
-      gx = Math.max(-maxIdx, Math.min(maxIdx, gx + (gx > 0 ? -1 : 1)));
-      guard++;
-    }
-
-    const pos = this.mapSystem.intersectionToWorld(gx, gz);
+  initCargoPool() {
     const y = 52;
-
     const group = new Group();
-    group.position.set(pos.x, 0, pos.z);
+    group.visible = false;
 
-    // Floating glowing cargo crate
     const crate = new Mesh(
       new BoxGeometry(4.6, 3.2, 4.6),
       new MeshBasicMaterial({ color: 0xffd24d, wireframe: true })
@@ -388,7 +444,6 @@ class WorldEvents {
     );
     crate.add(crateCore);
 
-    // Rotating S.O.S. ring
     const ringGeo = new TorusGeometry(10, 0.28, 8, 36);
     ringGeo.rotateX(Math.PI / 2);
     const ring = new Mesh(ringGeo, new MeshBasicMaterial({
@@ -401,7 +456,6 @@ class WorldEvents {
     ring.position.y = y;
     group.add(ring);
 
-    // Thin distance-fading cyan-gold spire (never blinds the car)
     const beamOuterMat = new MeshBasicMaterial({
       color: 0x00d9ff,
       transparent: true,
@@ -427,6 +481,26 @@ class WorldEvents {
     group.add(beamInner);
 
     this.scene.add(group);
+    this.cargoPool = { y, group, crate, ring, beamOuterMat, beamInnerMat };
+  }
+
+  spawnLostCargo(playerPos) {
+    if (!this.mapSystem || !this.cargoPool) return;
+    const start = this.mapSystem.worldToIntersection(playerPos.x, playerPos.z);
+
+    const maxIdx = CITY_HALF_BLOCKS - 2;
+    let gx = Math.max(-maxIdx, Math.min(maxIdx, start.ix + (Math.random() < 0.5 ? 1 : -1) * (2 + Math.floor(Math.random() * 3))));
+    let gz = Math.max(-maxIdx, Math.min(maxIdx, start.iz + (Math.random() < 0.5 ? 1 : -1) * (2 + Math.floor(Math.random() * 3))));
+    let guard = 0;
+    while (this.mapSystem.isIntersectionBlockedByMega(gx, gz) && guard < 6) {
+      gx = Math.max(-maxIdx, Math.min(maxIdx, gx + (gx > 0 ? -1 : 1)));
+      guard++;
+    }
+
+    const pos = this.mapSystem.intersectionToWorld(gx, gz);
+    const { y, group, crate, ring, beamOuterMat, beamInnerMat } = this.cargoPool;
+    group.position.set(pos.x, 0, pos.z);
+    group.visible = true;
 
     this.lostCargo = {
       x: pos.x,
@@ -448,7 +522,7 @@ class WorldEvents {
 
   clearLostCargo() {
     if (!this.lostCargo) return;
-    this.scene.remove(this.lostCargo.group);
+    this.lostCargo.group.visible = false;
     this.lostCargo = null;
   }
 

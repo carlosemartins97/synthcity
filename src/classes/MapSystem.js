@@ -20,6 +20,7 @@ import {
   CITY_HALF_SIZE,
   DISTRICT_ZONES
 } from '../data/districts.js';
+import { getSkyDockAtBlock, isNearSkyDockBlock } from '../data/reactive_city.js';
 
 class MapSystem {
 
@@ -339,6 +340,14 @@ class MapSystem {
       return info;
     }
 
+    const skyDock = getSkyDockAtBlock(gx, gz);
+    if (skyDock) {
+      info = { type: 'skydock', cssColor: skyDock.cssColor };
+      if (this.cellCache.size >= this.maxCacheSize) this.cellCache.clear();
+      this.cellCache.set(key, info);
+      return info;
+    }
+
     const wx = gx * this.cellSize;
     const wz = gz * this.cellSize;
     const typeNoise = this.utils.fixNoise(this.noise.noise(wx * this.noiseFactor, wz * this.noiseFactor));
@@ -350,7 +359,7 @@ class MapSystem {
     const isMegaGrid = (wx % (this.cellSize * 6) === 0 && wz % (this.cellSize * 6) === 0);
     const clearOfSpawnRoad = !(wx + xOff < 128 && wx + xOff > -128);
 
-    if (typeNoise < 0.2 && isMegaGrid && clearOfSpawnRoad) {
+    if (typeNoise < 0.2 && isMegaGrid && clearOfSpawnRoad && !isNearSkyDockBlock(gx, gz, 1)) {
       type = 'mega';
     } else if (typeNoise < 0.1) {
       type = 'plaza';
@@ -376,6 +385,17 @@ class MapSystem {
   drawBlockFootprint(ctx, sx, sy, blockPx, cell, detailed) {
     const type = cell.type;
     if (type === 'plaza') return; // open breathing space
+
+    if (type === 'skydock') {
+      ctx.fillStyle = '#142238';
+      ctx.fillRect(sx, sy, blockPx, blockPx);
+      if (blockPx >= 5) {
+        ctx.strokeStyle = cell.cssColor || '#00fff7';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(sx, sy, blockPx, blockPx);
+      }
+      return;
+    }
 
     if (type === 'boulevard') {
       // Wide Grand Express Boulevard corridor with glowing center lane divider
@@ -1025,9 +1045,13 @@ class MapSystem {
       }
     }
 
-    // Render circular minimap when visible
+    // Render circular minimap throttled to ~24 FPS (saves ~60% of 2D Canvas CPU time)
     if (this.minimapContainer && this.minimapContainer.style.display !== 'none') {
-      this.renderMinimap();
+      this.minimapAccum = (this.minimapAccum || 0) + (dt || 0.016);
+      if (this.minimapAccum >= 0.042) {
+        this.minimapAccum = 0;
+        this.renderMinimap();
+      }
     }
 
     // Render full map when open
@@ -1114,7 +1138,7 @@ class MapSystem {
       }
     }
 
-    // 3. Draw remaining GPS avenue route polyline ahead of the player
+    // 3. Draw remaining GPS avenue route polyline ahead of the player (no software shadowBlur!)
     const navTarget = this.getActiveNavTarget();
     if (navTarget && this.gpsPath.length > 0) {
       ctx.save();
@@ -1122,8 +1146,6 @@ class MapSystem {
       ctx.lineWidth = 2.6;
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
-      ctx.shadowColor = navTarget.cssColor || '#ff00ff';
-      ctx.shadowBlur = 6;
       ctx.beginPath();
       ctx.moveTo(0, 0);
       const startDrawIdx = Math.min(Math.max(1, this.routeTargetIdx), this.gpsPath.length - 1);

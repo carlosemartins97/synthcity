@@ -1,4 +1,5 @@
 import {
+  Group,
   Mesh,
   TorusGeometry,
   BoxGeometry,
@@ -14,7 +15,15 @@ import {
   isBoulevardX,
   isBoulevardZ
 } from '../data/districts.js';
-import { getSkyDockAtBlock } from '../data/reactive_city.js';
+import { getSkyDockAtBlock, isNearSkyDockBlock } from '../data/reactive_city.js';
+
+// Fast 100% deterministic spatial hash in [0, 1) so every building, billboard, topper, spotlight & smoke
+// around Sky-Docks and across SynthCity ALWAYS looks identical whenever you leave and return!
+function hashCoord(x, z, salt = 0) {
+  let h = (Math.imul(Math.round(x), 374761393) ^ Math.imul(Math.round(z), 668265263) ^ Math.imul(salt + 9746, 1274126177)) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
 
 // Shared geometry & per-district materials for Skyway & Grand Boulevard neon signage arches
 let sharedSkywayArchGeo = null;
@@ -58,73 +67,62 @@ function getSkywayArchAssets(district) {
   };
 }
 
+// Shared GeneratorUtils + persistent block cache for the finite 40x40 canonical city!
+// Once any block (gx, gz) is built, revisiting it costs 0.00ms, 0 Perlin calls, and 0 GC allocations!
+const sharedUtils = new GeneratorUtils();
+let cachedBlockMap = new Map();
+let cachedBlockScene = null;
+
 class GeneratorItem_CityBlock {
   constructor(x,z) {
+    if (cachedBlockScene !== window.game.scene) {
+      cachedBlockMap.clear();
+      cachedBlockScene = window.game.scene;
+    }
 
     this.x = x;
     this.z = z;
 
-    this.utils = new GeneratorUtils();
+    this.utils = sharedUtils;
 
     this.cityBlockSize = window.game.cityBlockSize;
     this.roadWidth = window.game.roadWidth;
     this.noise = window.game.cityBlockNoise;
     this.noiseFactor = window.game.cityBlockNoiseFactor;
 
-    this.meshes = []; // no collision
-    this.meshesCollid = [];
-    this.updateables = [];
-
-    // Finite 6km x 6km metropolis: do not spawn blocks outside city limits
     const cellStepInit = this.cityBlockSize + this.roadWidth;
     const gxInit = Math.round(this.x / cellStepInit);
     const gzInit = Math.round(this.z / cellStepInit);
+
+    // Check finite-city block cache first: instant O(1) reactivation with zero allocations!
+    const cacheKey = gxInit + ',' + gzInit;
+    const cached = cachedBlockMap.get(cacheKey);
+    if (cached) {
+      cached.reactivate();
+      return cached;
+    }
+
+    this.meshes = []; // no collision
+    this.meshesCollid = [];
+    this.updateables = [];
+    this.hasUpdates = false;
+    this.group = null;
+
     if (!isBlockInsideCity(gxInit, gzInit)) {
+      cachedBlockMap.set(cacheKey, this);
       return;
     }
 
-    // Dedicated low-rise Rooftop Sky-Dock building (off the avenues, 52m high so player pulls off-street to park!)
-    const skyDockCfg = getSkyDockAtBlock(gxInit, gzInit);
-    if (skyDockCfg) {
-      const centerX = this.x + this.cityBlockSize * 0.5;
-      const centerZ = this.z + this.cityBlockSize * 0.5;
-
-      let groundMesh = new Mesh(window.game.assets.getModel('ground'), window.game.assets.getMaterial('ground'));
-      groundMesh.rotateX(-Math.PI / 2);
-      groundMesh.position.set(centerX, 0, centerZ);
-      this.meshes.push(groundMesh);
-
-      // Solid low-rise cyberpunk base building (104m x 52m x 104m)
-      const baseGeo = new BoxGeometry(104, 52, 104);
-      baseGeo.computeBoundsTree();
-      const baseMat = new MeshPhongMaterial({ color: 0x10182a, shininess: 18 });
-      const baseMesh = new Mesh(baseGeo, baseMat);
-      baseMesh.position.set(centerX, 26, centerZ);
-      this.meshesCollid.push(baseMesh);
-
-      // Subtle architectural neon trim bands along the low-rise facade (calibrated for night bloom)
-      const trimMat = new MeshPhongMaterial({
-        color: skyDockCfg.colorHex,
-        emissive: skyDockCfg.colorHex,
-        emissiveIntensity: 0.24
-      });
-      const topTrim = new Mesh(new BoxGeometry(105, 0.9, 105), trimMat);
-      topTrim.position.set(centerX, 51.4, centerZ);
-      this.meshes.push(topTrim);
-
-      const midTrim = new Mesh(new BoxGeometry(104.8, 0.65, 104.8), trimMat);
-      midTrim.position.set(centerX, 26, centerZ);
-      this.meshes.push(midTrim);
-
-      for (var i = 0; i < this.meshes.length; i++) {
-        window.game.scene.add(this.meshes[i]);
-      }
-      for (var j = 0; j < this.meshesCollid.length; j++) {
-        window.game.scene.add(this.meshesCollid[j]);
-        window.game.collider.add(this.meshesCollid[j]);
-      }
+    // Sky-Dock blocks are permanently anchored in the world by SkyDockBuilder/CityReactivity — never overwrite!
+    if (getSkyDockAtBlock(gxInit, gzInit)) {
+      cachedBlockMap.set(cacheKey, this);
       return;
     }
+    const nearSkyDock = isNearSkyDockBlock(gxInit, gzInit, 1);
+    const inSkyDockNeighborhood = isNearSkyDockBlock(gxInit, gzInit, 3);
+    this.group = new Group();
+    window.game.scene.add(this.group);
+    cachedBlockMap.set(cacheKey, this);
 
     // Grand Express Boulevard: keep block completely free of buildings & add wide neon arches + lane dividers!
     if (isBoulevardBlock(gxInit, gzInit)) {
@@ -171,7 +169,7 @@ class GeneratorItem_CityBlock {
       }
 
       for (var i = 0; i < this.meshes.length; i++) {
-        window.game.scene.add(this.meshes[i]);
+        this.group.add(this.meshes[i]);
       }
       return;
     }
@@ -181,8 +179,8 @@ class GeneratorItem_CityBlock {
     let typeNoise = this.utils.fixNoise(this.noise.noise((this.x)*this.noiseFactor, (this.z)*this.noiseFactor));
     let subtypeNoise = this.utils.fixNoise(this.noise.noise(this.x*5, this.z*5));
 
-    // rare mega building
-    if (typeNoise<0.2) {
+    // rare mega building (never adjacent to a Sky-Dock so approach airspace stays clear & unchanged)
+    if (typeNoise<0.2 && !nearSkyDock) {
       if ( this.x % ((this.cityBlockSize+this.roadWidth)*6) == 0 && this.z % ((this.cityBlockSize+this.roadWidth)*6) == 0 ) {
 
         let xOff = this.cityBlockSize/2;
@@ -256,9 +254,11 @@ class GeneratorItem_CityBlock {
             // topper
             let topperNoise = this.utils.fixNoise(this.noise.noise((this.x+xOff)*6, (this.z+zOff)*6));
             topper = (topperNoise>0.998);
-            // spotlight
+            // spotlight (100% deterministic per coordinate)
             if (window.game.environment.spotLights) {
-              if (Math.random()<0.1 && subtypeNoise>0.8 && !topper) this.updateables.push(new Spotlight(this.x+xOff, 160*scale, this.z+zOff));
+              if (hashCoord(this.x + xOff, this.z + zOff, 1) < 0.1 && subtypeNoise>0.8 && !topper) {
+                this.updateables.push(new Spotlight(this.x+xOff, 160*scale, this.z+zOff, this.group));
+              }
             }
           }
 
@@ -269,10 +269,12 @@ class GeneratorItem_CityBlock {
           let mat = this.utils.getBuildingMat(matNoise);
 
           // topper
-          if (topper && adsType!=null) this.updateables.push(new Topper(this.x+xOff, 190*scale, this.z+zOff));
+          if (topper && adsType!=null) this.updateables.push(new Topper(this.x+xOff, 190*scale, this.z+zOff, this.group));
 
-          // smoke
-          if (Math.random()<0.05) this.updateables.push(new Smoke(this.x+xOff, 190*scale, this.z+zOff));
+          // smoke (100% deterministic per coordinate)
+          if (hashCoord(this.x + xOff, this.z + zOff, 2) < 0.05) {
+            this.updateables.push(new Smoke(this.x+xOff, 190*scale, this.z+zOff, this.group));
+          }
 
           let mesh = new Mesh( window.game.assets.getModel(type), mat );
           mesh.position.set( this.x+xOff, 0, this.z+zOff );
@@ -281,7 +283,7 @@ class GeneratorItem_CityBlock {
           this.meshesCollid.push(mesh);
 
           if (adsType!=null) {
-            let ad = new Advert( this.x+xOff, 0, this.z+zOff, window.game.assets.getModel(adsType), false );
+            let ad = new Advert( this.x+xOff, 0, this.z+zOff, window.game.assets.getModel(adsType), false, !inSkyDockNeighborhood, this.group );
             ad.mesh.scale.set(1, scale, 1);
             ad.mesh.rotateY(-rotate*Math.PI/180);
             this.updateables.push(ad);
@@ -340,7 +342,7 @@ class GeneratorItem_CityBlock {
       this.meshesCollid.push(mesh);
 
       if (adsType!=null) {
-        let ad = new Advert( this.x+xOff, 0, this.z+zOff, window.game.assets.getModel(adsType), isTower );
+        let ad = new Advert( this.x+xOff, 0, this.z+zOff, window.game.assets.getModel(adsType), isTower, !inSkyDockNeighborhood, this.group );
         ad.mesh.scale.set(1, scale, 1);
         ad.mesh.rotateY(-rotate*Math.PI/180);
         this.updateables.push(ad);
@@ -354,8 +356,8 @@ class GeneratorItem_CityBlock {
     groundMesh.position.set( this.x+(this.cityBlockSize/2), 0, this.z+(this.cityBlockSize/2) );
     this.meshes.push(groundMesh);
 
-    // storefronts and tramways
-    if ( x % ((this.cityBlockSize+this.roadWidth)*2) == 0 && z % ((this.cityBlockSize+this.roadWidth)*2) == 0 ) {
+    // storefronts and tramways (skip immediately adjacent to Sky-Docks so approach terrace is never blocked)
+    if ( !nearSkyDock && x % ((this.cityBlockSize+this.roadWidth)*2) == 0 && z % ((this.cityBlockSize+this.roadWidth)*2) == 0 ) {
       let mats = ['storefronts','building_02','building_03','building_07'];
       let mat = mats[Math.floor(subtypeNoise*mats.length)];
       if (!mat) mat = 'storefronts';
@@ -386,34 +388,39 @@ class GeneratorItem_CityBlock {
       }
     }
 
-    // add meshes to scene
+    // add meshes to block group & register colliders
     for (var i=0; i<this.meshes.length; i++) {
-      window.game.scene.add(this.meshes[i]);
+      this.group.add(this.meshes[i]);
     }
-    // add collision meshes to scene and collider
     for (var i=0; i<this.meshesCollid.length; i++) {
-      window.game.scene.add(this.meshesCollid[i]);
+      this.group.add(this.meshesCollid[i]);
       window.game.collider.add(this.meshesCollid[i]);
     }
+    // Filter updateables to ONLY items that actually animate (skip static Adverts!)
+    this.activeUpdaters = this.updateables.filter(u => u.switches !== false);
+    this.hasUpdates = this.activeUpdaters.length > 0;
 
   }
+  reactivate() {
+    if (!this.group) return;
+    if (!this.group.visible) {
+      this.group.visible = true;
+      for (let i = 0; i < this.meshesCollid.length; i++) {
+        window.game.collider.add(this.meshesCollid[i]);
+      }
+    }
+  }
   remove() {
-    // remove meshes
-    for (var i=0; i<this.meshes.length; i++) {
-      window.game.scene.remove(this.meshes[i]);
-    }
-    for (var i=0; i<this.updateables.length; i++) {
-      this.updateables[i].remove();
-    }
-    // remove collision meshes
+    if (!this.group) return;
+    this.group.visible = false;
     for (var i=0; i<this.meshesCollid.length; i++) {
-      window.game.collider.remove(this.meshesCollid[i].uuid);
-      window.game.scene.remove(this.meshesCollid[i]);
+      window.game.collider.remove(this.meshesCollid[i]);
     }
   }
   update() {
-    for (var i=0; i<this.updateables.length; i++) {
-      this.updateables[i].update();
+    if (!this.hasUpdates || !this.group || !this.group.visible) return;
+    for (var i=0; i<this.activeUpdaters.length; i++) {
+      this.activeUpdaters[i].update();
     }
   }
 }
@@ -421,23 +428,25 @@ class GeneratorItem_CityBlock {
 // building decorations
 
 class Advert {
-  constructor(x, y, z, geo, is_tower) {
+  constructor(x, y, z, geo, is_tower, allowSwitch = true, parent = null) {
 
     if (is_tower) {
       this.adsMats = ['ads_large_01','ads_large_02','ads_large_03','ads_large_04','ads_large_05'];
     }
     else {
-      this.adsMats = ['ads_01','ads_02','ads_03','ads_04','ads_05'];
+      this.adsMats = ['ads_01','ads_02','ads_04','ads_03','ads_05'];
     }
-    let mat = window.game.assets.getMaterial(this.adsMats[Math.floor(Math.random()*this.adsMats.length)]);
+    this.matIdx = Math.floor(hashCoord(x, z, 10) * this.adsMats.length);
+    let mat = window.game.assets.getMaterial(this.adsMats[this.matIdx]);
 
     this.mesh = new Mesh( geo, mat );
     this.mesh.position.set(x,y,z);
-    window.game.scene.add( this.mesh );
-    
-    this.interval = 200+Math.random()*800;
-    this.counter = Math.random()*this.interval;
-    this.switches = Math.random()<0.5;
+    (parent || window.game.scene).add( this.mesh );
+
+    this.interval = 350 + hashCoord(x, z, 11) * 700;
+    this.counter = hashCoord(x, z, 12) * this.interval;
+    // In Sky-Dock neighborhoods, signs stay 100% locked to their canonical billboard forever
+    this.switches = allowSwitch && (hashCoord(x, z, 13) < 0.4);
 
   }
   remove() {
@@ -448,14 +457,15 @@ class Advert {
       this.counter++;
       if (this.counter>this.interval) {
         this.counter=0;
-        this.mesh.material = window.game.assets.getMaterial(this.adsMats[Math.floor(Math.random()*this.adsMats.length)]);
+        this.matIdx = (this.matIdx + 1) % this.adsMats.length;
+        this.mesh.material = window.game.assets.getMaterial(this.adsMats[this.matIdx]);
       }
     }
   }
 }
 
 class Topper {
-  constructor(x, y, z) {
+  constructor(x, y, z, parent = null) {
 
     let topperGeos = [
       'topper_01',
@@ -473,17 +483,18 @@ class Topper {
     ];
 
     let mats = ['ads_large_01','ads_large_02','ads_large_03','ads_large_04','ads_large_05'];
-    let mat = window.game.assets.getMaterial(mats[Math.floor(Math.random()*mats.length)]);
+    let mat = window.game.assets.getMaterial(mats[Math.floor(hashCoord(x, z, 20) * mats.length)]);
 
-    let geo = window.game.assets.getModel(topperGeos[Math.floor(Math.random()*topperGeos.length)]);
+    let geo = window.game.assets.getModel(topperGeos[Math.floor(hashCoord(x, z, 21) * topperGeos.length)]);
 
     this.mesh = new Mesh( geo, mat );
     this.mesh.position.set(x,y,z);
-    let s = 0.8+Math.random();
-    this.mesh.scale.set(s,s,s);          
-    window.game.scene.add( this.mesh );
+    let s = 0.8 + hashCoord(x, z, 22);
+    this.mesh.scale.set(s,s,s);
+    (parent || window.game.scene).add( this.mesh );
 
-    this.rdir = Math.random()<=0.5 ? Math.random()*0.01 : -Math.random()*0.01;
+    const rmag = hashCoord(x, z, 23) * 0.01;
+    this.rdir = hashCoord(x, z, 24) <= 0.5 ? rmag : -rmag;
 
   }
   remove() {
@@ -495,20 +506,18 @@ class Topper {
 }
 
 class Smoke {
-  constructor(x, y, z) {
+  constructor(x, y, z, parent = null) {
     let mats = ['smoke_01','smoke_02','smoke_03'];
-    let mat = window.game.assets.getMaterial(mats[Math.floor(Math.random()*mats.length)]);
+    let mat = window.game.assets.getMaterial(mats[Math.floor(hashCoord(x, z, 30) * mats.length)]);
     this.mesh = new Mesh( window.game.assets.getModel('smoke'), mat );
     this.mesh.position.set(x,y,z);
-    var s = 1+Math.random()*8;
-    var sy = s * (1+Math.random()*0.5);
-    this.mesh.scale.set(s,sy,s);          
-    window.game.scene.add( this.mesh );
-    this.rstep = Math.random()*7;
+    var s = 1 + hashCoord(x, z, 31) * 8;
+    var sy = s * (1 + hashCoord(x, z, 32) * 0.5);
+    this.mesh.scale.set(s,sy,s);
+    (parent || window.game.scene).add( this.mesh );
+    this.rstep = hashCoord(x, z, 33) * 7;
   }
-  remove() {
-    window.game.scene.remove(this.mesh);
-  }
+  remove() {}
   update(){
     this.rstep+=0.0025;
     this.mesh.lookAt(window.game.player.camera.position);
@@ -517,15 +526,15 @@ class Smoke {
 }
 
 class Spotlight {
-  constructor(x, y, z) {
+  constructor(x, y, z, parent = null) {
     let mats = ['spotlight_01','spotlight_02','spotlight_03','spotlight_04'];
-    let mat = window.game.assets.getMaterial(mats[Math.floor(Math.random()*mats.length)]);
+    let mat = window.game.assets.getMaterial(mats[Math.floor(hashCoord(x, z, 40) * mats.length)]);
     this.mesh = new Mesh( window.game.assets.getModel('spotlight'), mat );
     this.mesh.position.set(x,y,z);
-    var s = 10+Math.random()*10;
-    this.mesh.scale.set(s,s,s);          
-    window.game.scene.add( this.mesh );
-    this.rstep = Math.random()*7;
+    var s = 10 + hashCoord(x, z, 41) * 10;
+    this.mesh.scale.set(s,s,s);
+    (parent || window.game.scene).add( this.mesh );
+    this.rstep = hashCoord(x, z, 42) * 7;
   }
   remove() {
     window.game.scene.remove(this.mesh);

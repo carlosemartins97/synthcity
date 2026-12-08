@@ -6,6 +6,8 @@ import {
   BoxGeometry,
   OctahedronGeometry,
   MeshBasicMaterial,
+  PointLight,
+  AudioContext as ThreeAudioContext,
   DoubleSide
 } from 'three';
 
@@ -36,6 +38,7 @@ class CityReactivity {
     this.skyDocks = [];
     this.activeDock = null;
     this.dismissedDockId = null;
+    this.lastRenderedMenuSig = '';
     this.dockPanelEl = document.getElementById('skydockPanel');
     this.dockTitleEl = document.getElementById('skydockTitle');
     this.dockSubEl = document.getElementById('skydockSub');
@@ -71,9 +74,24 @@ class CityReactivity {
      ========================================================= */
 
   initSkyDocks() {
+    // ONE single permanent PointLight for all Sky-Docks (visible=true ALWAYS, intensity=0 when far)
+    // Guarantees NUM_POINT_LIGHTS in WebGL NEVER changes during flight -> ZERO shader recompilation stutters!
+    this.sharedDockLight = new PointLight(0xffcf88, 0, 42, 1.5);
+    this.sharedDockLight.position.set(0, -999, 0);
+    this.scene.add(this.sharedDockLight);
+
     for (let i = 0; i < SKY_DOCKS.length; i++) {
       const cfg = SKY_DOCKS[i];
       const dockObj = buildSkyDockShop(cfg);
+      if (dockObj.baseAnchorGroup) {
+        this.scene.add(dockObj.baseAnchorGroup);
+      }
+      if (dockObj.baseColliderMesh) {
+        this.scene.add(dockObj.baseColliderMesh);
+        if (window.game && window.game.collider) {
+          window.game.collider.add(dockObj.baseColliderMesh);
+        }
+      }
       this.scene.add(dockObj.group);
       this.skyDocks.push(dockObj);
     }
@@ -85,34 +103,56 @@ class CityReactivity {
 
   updateSkyDocks(dt, playerPos, controller) {
     let hoveredDock = null;
+    let nearestLightDock = null;
+    let nearestLightDist = Infinity;
 
     for (let i = 0; i < this.skyDocks.length; i++) {
       const dock = this.skyDocks[i];
-      // Parking pad center is slightly forward (+14m Z) from building center
       const padX = dock.cfg.x;
       const padZ = dock.cfg.z + 14;
       const dist2D = Math.hypot(padX - playerPos.x, padZ - playerPos.z);
 
-      // Subtle animated details: runway corner strobes, gentle lantern sway, rotating landmark halo
-      if (dock.strobeMats) {
-        const pulse = 0.16 + (Math.sin(this.pulseTime * 2.8 + i) * 0.5 + 0.5) * 0.24;
-        for (let s = 0; s < dock.strobeMats.length; s++) {
-          dock.strobeMats[s].opacity = pulse;
+      if (dist2D < nearestLightDist) {
+        nearestLightDist = dist2D;
+        nearestLightDock = dock;
+      }
+
+      const nearDetail = dist2D < 950;
+      if (dock.detailGroup && dock.detailGroup.visible !== nearDetail) {
+        dock.detailGroup.visible = nearDetail;
+      }
+
+      if (nearDetail) {
+        if (dock.strobeMats) {
+          const pulse = 0.16 + (Math.sin(this.pulseTime * 2.8 + i) * 0.5 + 0.5) * 0.24;
+          for (let s = 0; s < dock.strobeMats.length; s++) {
+            dock.strobeMats[s].opacity = pulse;
+          }
+        }
+        if (dock.lanterns) {
+          for (let l = 0; l < dock.lanterns.length; l++) {
+            dock.lanterns[l].rotation.z = Math.sin(this.pulseTime * 1.9 + l * 0.8 + i) * 0.08;
+          }
         }
       }
-      if (dock.lanterns) {
-        for (let l = 0; l < dock.lanterns.length; l++) {
-          dock.lanterns[l].rotation.z = Math.sin(this.pulseTime * 1.9 + l * 0.8 + i) * 0.08;
-        }
-      }
-      if (dock.haloRing) {
+      if (dock.haloRing && dist2D < 1500) {
         dock.haloRing.rotation.z += dt * 0.9;
         dock.haloRing.rotation.y += dt * 0.6;
       }
 
-      // Hover detection above the rooftop landing pad (y = 52.5 -> player hovers between 53m and 78m)
       if (dist2D < 44 && playerPos.y >= dock.cfg.y - 2 && playerPos.y <= dock.cfg.y + 26) {
         hoveredDock = dock.cfg;
+      }
+    }
+
+    // Move shared permanent PointLight to nearest Sky-Dock smoothly by intensity (NEVER toggles .visible!)
+    if (this.sharedDockLight) {
+      if (nearestLightDock && nearestLightDist < 180) {
+        const fade = Math.max(0, Math.min(1, 1 - (nearestLightDist - 70) / 110));
+        this.sharedDockLight.position.set(nearestLightDock.cfg.x - 1.5, 58.25, nearestLightDock.cfg.z - 12.5);
+        this.sharedDockLight.intensity = 5.5 * fade;
+      } else {
+        this.sharedDockLight.intensity = 0;
       }
     }
 
@@ -155,6 +195,7 @@ class CityReactivity {
 
   openDockMenu(dockCfg) {
     this.activeDock = dockCfg;
+    this.lastRenderedMenuSig = '';
     if (this.dockPanelEl) {
       this.dockPanelEl.style.display = 'block';
       this.dockPanelEl.style.borderColor = dockCfg.cssColor;
@@ -167,6 +208,12 @@ class CityReactivity {
     const cfg = this.activeDock;
     const hull = this.player ? Math.round(this.player.hull) : 100;
     const credits = this.courier ? this.courier.credits : 0;
+
+    // Skip DOM / innerHTML updates unless dock, hull, or credits actually changed
+    const sig = `${cfg.id}|${hull}|${credits}`;
+    if (sig === this.lastRenderedMenuSig) return;
+    this.lastRenderedMenuSig = sig;
+
     const needsRepair = hull < 98;
     const repairCost = (!needsRepair || credits < cfg.repairPrice) ? 0 : cfg.repairPrice;
 
@@ -391,9 +438,7 @@ class CityReactivity {
     if (!window.game || !window.game.audioInitialized || !window.game.settings.soundFx) return;
     try {
       if (!this.sonarCtx) {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return;
-        this.sonarCtx = new AudioCtx();
+        this.sonarCtx = ThreeAudioContext.getContext();
       }
       if (this.sonarCtx.state === 'suspended') {
         this.sonarCtx.resume().catch(() => {});

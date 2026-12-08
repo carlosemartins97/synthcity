@@ -6,6 +6,8 @@ import {
   SRGBColorSpace,
   PerspectiveCamera,
   BufferGeometry,
+  BoxGeometry,
+  Group,
   Mesh,
   Vector2,
   Fog,
@@ -39,7 +41,7 @@ import { DialogueSystem } from './classes/DialogueSystem.js';
 import { CourierSystem } from './classes/CourierSystem.js';
 import { WorldEvents } from './classes/WorldEvents.js';
 import { CityReactivity } from './classes/CityReactivity.js';
-import { CANONICAL_WORLD_SEED } from './data/districts.js';
+import { CANONICAL_WORLD_SEED, CITY_HALF_BLOCKS } from './data/districts.js';
 
 import { Generator } from './classes/Generator.js';
 import { GeneratorItem_CityBlock } from './classes/GeneratorItem_CityBlock.js';
@@ -74,9 +76,39 @@ class Game {
     this.hud = document.getElementById('hud');
     this.clickToEngage = document.getElementById('clickToEngage');
 
-    // Click anywhere on canvas (or the prompt) to lock controls & start audio without needing Launch button
+    // Cyberpunk staged boot loader elements
+    this.bootLoaderEl = document.getElementById('bootLoader');
+    this.bootStageEl = document.getElementById('bootStage');
+    this.bootPercentEl = document.getElementById('bootPercent');
+    this.bootProgressBarEl = document.getElementById('bootProgressBar');
+    this.bootDetailEl = document.getElementById('bootDetail');
+    this.bootStartBtnEl = document.getElementById('bootStartBtn');
+    this.bootReady = false;
+    this.bootDismissed = false;
+
+    if (this.bootStartBtnEl) {
+      this.bootStartBtnEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.launchFromBootLoader();
+      }, false);
+    }
+    if (this.bootLoaderEl) {
+      this.bootLoaderEl.addEventListener('click', () => {
+        if (this.bootReady && !this.bootDismissed) {
+          this.launchFromBootLoader();
+        }
+      }, false);
+    }
+    document.addEventListener('keydown', (e) => {
+      if (this.bootReady && !this.bootDismissed && (e.code === 'Space' || e.code === 'Enter')) {
+        e.preventDefault();
+        this.launchFromBootLoader();
+      }
+    }, false);
+
+    // Click anywhere on canvas (or the prompt) after boot to re-lock controls & ensure audio is active
     const engageHandler = () => {
-      if (!this.initialized) return;
+      if (!this.initialized || !this.bootDismissed) return;
       if (!this.blocker.classList.contains('hide')) return;
       if (this.mapSystem && this.mapSystem.isOpen) return;
       this.initAudio();
@@ -214,44 +246,152 @@ class Game {
 
   }
 
-  onLoad() {
+  updateBootProgress(pct, stageText, detailText) {
+    const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+    if (this.bootPercentEl) this.bootPercentEl.textContent = clamped + '%';
+    if (this.bootProgressBarEl) this.bootProgressBarEl.style.width = clamped + '%';
+    if (stageText && this.bootStageEl) this.bootStageEl.textContent = stageText;
+    if (detailText && this.bootDetailEl) this.bootDetailEl.textContent = detailText;
+  }
 
-    // terminal
-    window.setColor('c2');
-    window.newLine();
-    window.newLine();
-    window.write('>> boot sequence complete', 0, 0, null);
-    window.showCredits();
+  onAssetProgress(url, itemsLoaded, itemsTotal) {
+    const ratio = itemsTotal > 0 ? (itemsLoaded / itemsTotal) : 0;
+    const pct = Math.round(ratio * 56);
+    const shortUrl = String(url || '').replace(/^assets\//, '');
+    this.updateBootProgress(
+      pct,
+      `CARREGANDO MODELOS 3D & TEXTURAS (${itemsLoaded}/${itemsTotal})`,
+      `>> ${shortUrl}`
+    );
+  }
 
-    // show resume button in terminal (accessible via Esc)
-    const btn = document.getElementById('enterBtn');
-    if (btn) {
-      btn.style.display = 'block';
-      btn.textContent = '>> RESUME FLIGHT <<';
+  launchFromBootLoader() {
+    if (!this.bootReady || this.bootDismissed) return;
+    this.bootDismissed = true;
+
+    if (this.bootLoaderEl) {
+      this.bootLoaderEl.classList.add('fade-out');
+      setTimeout(() => {
+        if (this.bootLoaderEl) this.bootLoaderEl.style.display = 'none';
+      }, 460);
     }
 
-    // Auto-enter the city immediately without requiring a click on Launch
-    this.init();
     this.blocker.style.backgroundColor = '#25004bb9';
     this.blocker.classList.add('hide');
+    const staticGroup = document.getElementById('settingsStaticGroup');
+    if (staticGroup) staticGroup.classList.add('locked');
 
+    this.initAudio();
+    this.masterVolume = 1;
+    if (this.courier) {
+      this.courier.setHudVisible(true);
+      this.courier.flushPendingIntro();
+    }
     if (this.hud && this.settings.mode === 'drive') {
       this.hud.style.display = 'flex';
     }
     if (this.mapSystem) {
       this.mapSystem.setMinimapVisible(true);
     }
-    if (this.courier) {
-      this.courier.setHudVisible(true);
-      this.courier.startEpisode({ keepAutopilot: true, deferIntro: true });
+    if (!this.controls.isLocked) {
+      this.controls.lock();
     }
-    if (this.clickToEngage) {
-      this.clickToEngage.style.display = 'block';
-    }
-
   }
 
-  init() {
+  onLoad() {
+    // Prepare Esc settings terminal in background
+    window.setColor('c2');
+    window.newLine();
+    window.newLine();
+    window.write('>> boot sequence complete', 0, 0, null);
+    window.showCredits();
+
+    const btn = document.getElementById('enterBtn');
+    if (btn) {
+      btn.style.display = 'block';
+      btn.textContent = '>> RESUME FLIGHT <<';
+    }
+
+    this.blocker.style.backgroundColor = '#25004bb9';
+    this.blocker.classList.add('hide');
+    const staticGroup = document.getElementById('settingsStaticGroup');
+    if (staticGroup) staticGroup.classList.add('locked');
+
+    // Run staged async boot: WebGL setup -> 100% 1,600-block prebuild -> VRAM & Shader compile -> Bloom warmup!
+    this.runStagedBoot();
+  }
+
+  async runStagedBoot() {
+    if (this.initialized) return;
+    const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
+
+    this.updateBootProgress(58, 'INICIALIZANDO MOTOR WEBGL & ILUMINAÇÃO...', '>> configurando cena, neblina e pós-processamento');
+    await nextFrame();
+
+    this.initCoreScene();
+
+    // Pre-build 100% of the finite 40x40 (6km x 6km) canonical city blocks into cache across frames!
+    // Guarantees ZERO procedural block generation or Perlin noise spikes ever happen during flight!
+    const cellStep = this.cityBlockSize + this.roadWidth;
+    const totalBlocks = (CITY_HALF_BLOCKS * 2) * (CITY_HALF_BLOCKS * 2); // 1600
+    let built = 0;
+
+    for (let gx = -CITY_HALF_BLOCKS; gx < CITY_HALF_BLOCKS; gx += 2) {
+      const gxEnd = Math.min(CITY_HALF_BLOCKS, gx + 2);
+      for (let xIdx = gx; xIdx < gxEnd; xIdx++) {
+        const wx = xIdx * cellStep;
+        for (let gz = -CITY_HALF_BLOCKS; gz < CITY_HALF_BLOCKS; gz++) {
+          const b = new GeneratorItem_CityBlock(wx, gz * cellStep);
+          b.remove(); // hide until Generator activates cells inside active horizon radius
+          built++;
+        }
+      }
+      const stagePct = 60 + (built / totalBlocks) * 28; // 60% -> 88%
+      this.updateBootProgress(
+        stagePct,
+        'CONSTRUINDO METRÓPOLE 6KM × 6KM...',
+        `>> quarteirões pré-gerados em cache: ${built} / ${totalBlocks}`
+      );
+      await nextFrame();
+    }
+
+    this.updateBootProgress(91, 'ATIVANDO TRÁFEGO AÉREO & DISTRITOS...', '>> posicionando fluxos das Grand Express Boulevards');
+    await nextFrame();
+
+    this.initGenerators();
+
+    this.updateBootProgress(95, 'COMPILANDO SHADERS WEBGL & TEXTURAS VRAM...', '>> aquecendo materiais, mipmaps e placas neon dos Sky-Docks');
+    await nextFrame();
+
+    this.prewarmGpu();
+
+    this.updateBootProgress(98, 'CALIBRANDO UNREAL BLOOM & ROTA COURIER...', '>> preparando Episódio 01: Turno da Meia-Noite');
+    await nextFrame();
+
+    if (this.courier) {
+      this.courier.startEpisode({ keepAutopilot: true, deferIntro: true });
+    }
+
+    this.canvasOpacity = 1;
+    this.canvas.style.opacity = 1;
+    this.finalizeInitLoop();
+
+    // Render one full composer pass behind the loader so UnrealBloom mip buffers are 100% hot!
+    this.composer.render();
+    await nextFrame();
+
+    this.bootReady = true;
+    this.updateBootProgress(
+      100,
+      'SISTEMAS ONLINE — PRONTO PARA DECOLAGEM',
+      `>> ${totalBlocks} quarteirões + 100% das texturas e shaders aquecidos na GPU`
+    );
+    if (this.bootStartBtnEl) {
+      this.bootStartBtnEl.style.display = 'block';
+    }
+  }
+
+  initCoreScene() {
 
     if (this.initialized) return;
     this.initialized = true;
@@ -275,7 +415,16 @@ class Game {
     if (window.userSettings.hasOwnProperty('mode')) this.settings.mode = window.userSettings.mode;
     if (window.userSettings.hasOwnProperty('music')) this.settings.music = window.userSettings.music;
     if (window.userSettings.hasOwnProperty('soundFx')) this.settings.soundFx = window.userSettings.soundFx;
-    if (window.userSettings.hasOwnProperty('renderScaling')) this.settings.renderScaling = parseFloat(window.userSettings.renderScaling);
+    if (window.userSettings.hasOwnProperty('renderScaling')) {
+      this.settings.renderScaling = parseFloat(window.userSettings.renderScaling);
+    } else {
+      try {
+        const savedScale = parseFloat(window.localStorage.getItem('synthcity_render_scale_v1'));
+        if (!isNaN(savedScale) && savedScale >= 0.5 && savedScale <= 2.0) {
+          this.settings.renderScaling = savedScale;
+        }
+      } catch (e) {}
+    }
     if (window.userSettings.hasOwnProperty('windshieldShader')) this.settings.windshieldShader = window.userSettings.windshieldShader;
     if (window.userSettings.hasOwnProperty('timeMode')) this.settings.timeMode = window.userSettings.timeMode;
     if (window.userSettings.hasOwnProperty('weatherMode')) this.settings.weatherMode = window.userSettings.weatherMode;
@@ -291,10 +440,10 @@ class Game {
     this.audioListener = null;
     this.audioInitialized = false;
 
-    // renderer
+    // renderer (cap base HiDPI DPR to 1.5 so Retina displays don't 4x over-shade 5 UnrealBloom passes!)
 
-    this.renderer = new WebGLRenderer({canvas: this.canvas});
-    this.renderer.setPixelRatio( window.devicePixelRatio*this.settings.renderScaling );
+    this.renderer = new WebGLRenderer({ canvas: this.canvas, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio( this.getEffectivePixelRatio() );
     this.renderer.setSize( window.innerWidth, window.innerHeight );
     this.renderer.toneMapping = ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.0;
@@ -347,11 +496,11 @@ class Game {
     this.composer.addPass(  new RenderPass( this.scene, this.player.camera ) );
 
     // anti aliasing
-    const fxaa = new ShaderPass( FXAAShader );
+    this.fxaaPass = new ShaderPass( FXAAShader );
     const pixelRatio = this.renderer.getPixelRatio();
-    fxaa.material.uniforms[ 'resolution' ].value.x = 1 / ( window.innerWidth * pixelRatio );
-    fxaa.material.uniforms[ 'resolution' ].value.y = 1 / ( window.innerHeight * pixelRatio );
-    this.composer.addPass( fxaa );
+    this.fxaaPass.material.uniforms[ 'resolution' ].value.x = 1 / ( window.innerWidth * pixelRatio );
+    this.fxaaPass.material.uniforms[ 'resolution' ].value.y = 1 / ( window.innerHeight * pixelRatio );
+    this.composer.addPass( this.fxaaPass );
 
     // bloom
     this.bloomPass = new UnrealBloomPass( new Vector2( window.innerWidth, window.innerHeight ), 0, 0, 0 );
@@ -390,49 +539,28 @@ class Game {
     this.ambientLight = new AmbientLight( this.environment.ambient.color, this.environment.ambient.intensity );
     this.scene.add( this.ambientLight );
 
-    /*----- generators -----*/
+    /*----- city noise & lighting pool -----*/
 
     this.cityBlockNoise = new Perlin(this.settings.worldSeed);
     this.cityBlockNoise.noiseDetail(8, 0.5);
-    this.cityBlockNoiseFactor = 0.0017;//0.0017;
+    this.cityBlockNoiseFactor = 0.0017;
 
-    this.generatorCityBlock = new Generator({
-      camera: this.player.camera,
-      cell_size: this.cityBlockSize+this.roadWidth,
-      cell_count: 40,
-      spawn_obj: GeneratorItem_CityBlock
-    });
-
+    this.generatorCityBlock = null;
+    this.generatorTraffic = null;
     this.cityLights = [];
     this.generatorCityLights = null;
     if (this.environment.cityLights) {
-      // create lights
-      for (let i=0; i<10; i++) {
+      for (let i=0; i<5; i++) {
         let light = new PointLight( 0x000000, 100, 2000 );
         light.decay = 1;
         let l = {
           light: light,
           free: true
-        }
+        };
         this.scene.add(l.light);
         this.cityLights.push(l);
       }
-      // create generator
-      this.generatorCityLights = new Generator({
-        camera: this.player.camera,
-        cell_size: (this.cityBlockSize+this.roadWidth)*4,
-        cell_count: 8,
-        spawn_obj: GeneratorItem_CityLight
-      });
     }
-
-    this.generatorTraffic = new Generator({
-      camera: this.player.camera,
-      cell_size: this.cityBlockSize+this.roadWidth,
-      cell_count: 12,
-      debug: false,
-      spawn_obj: GeneratorItem_Traffic
-    });
 
     // weather & dynamic day/night system
     this.weather = new WeatherSystem({
@@ -493,13 +621,39 @@ class Game {
         worldEvents: this.worldEvents
       });
     }
+  }
 
-    // time
+  initGenerators() {
+    this.generatorCityBlock = new Generator({
+      camera: this.player.camera,
+      cell_size: this.cityBlockSize + this.roadWidth,
+      cell_count: 34,
+      max_spawns_per_frame: 12, // instant O(1) cache reactivation!
+      spawn_obj: GeneratorItem_CityBlock
+    });
 
+    if (this.environment.cityLights) {
+      this.generatorCityLights = new Generator({
+        camera: this.player.camera,
+        cell_size: (this.cityBlockSize + this.roadWidth) * 4,
+        cell_count: 8,
+        spawn_obj: GeneratorItem_CityLight
+      });
+    }
+
+    this.generatorTraffic = new Generator({
+      camera: this.player.camera,
+      cell_size: this.cityBlockSize + this.roadWidth,
+      cell_count: 12,
+      max_spawns_per_frame: 4,
+      debug: false,
+      spawn_obj: GeneratorItem_Traffic
+    });
+  }
+
+  finalizeInitLoop() {
     this.clock = new Clock();
     this.clockDelta = 0;
-
-    // animate
 
     this.animate();
 
@@ -756,16 +910,110 @@ class Game {
 
   // event listener callbacks
 
+  prewarmGpu() {
+    if (!this.renderer || !this.scene || !this.player) return;
+    try {
+      // 1. Force upfront VRAM upload + mipmap generation for every asset texture
+      if (this.assets && this.assets.textures) {
+        const texList = Object.values(this.assets.textures);
+        for (let i = 0; i < texList.length; i++) {
+          if (texList[i]) this.renderer.initTexture(texList[i]);
+        }
+      }
+
+      // 2. Force upfront VRAM upload for all procedural Sky-Dock CanvasTextures
+      if (this.cityReactivity && this.cityReactivity.skyDocks) {
+        for (let i = 0; i < this.cityReactivity.skyDocks.length; i++) {
+          const texArr = this.cityReactivity.skyDocks[i].textures || [];
+          for (let j = 0; j < texArr.length; j++) {
+            if (texArr[j]) this.renderer.initTexture(texArr[j]);
+          }
+        }
+      }
+
+      // 3. Place tiny dummy meshes for every AssetManager material so even rare towers/mega/ads compile now
+      const warmupGroup = new Group();
+      const dummyGeo = new BoxGeometry(0.1, 0.1, 0.1);
+      if (this.assets && this.assets.materials) {
+        const matList = Object.values(this.assets.materials);
+        for (let i = 0; i < matList.length; i++) {
+          if (!matList[i]) continue;
+          const m = new Mesh(dummyGeo, matList[i]);
+          m.frustumCulled = false;
+          warmupGroup.add(m);
+        }
+      }
+      this.scene.add(warmupGroup);
+
+      // Temporarily unhide pooled event groups so their shaders compile upfront too
+      const chasePool = this.worldEvents && this.worldEvents.chasePool;
+      const cargoPool = this.worldEvents && this.worldEvents.cargoPool;
+      if (chasePool) {
+        chasePool.fugitive.visible = true;
+        for (let i = 0; i < chasePool.cops.length; i++) chasePool.cops[i].group.visible = true;
+      }
+      if (cargoPool) cargoPool.group.visible = true;
+
+      // Compile all scene WebGLPrograms synchronously during boot
+      this.renderer.compile(this.scene, this.player.camera);
+
+      // Restore pooled event visibility & clean up dummy group
+      if (chasePool) {
+        chasePool.fugitive.visible = false;
+        for (let i = 0; i < chasePool.cops.length; i++) chasePool.cops[i].group.visible = false;
+      }
+      if (cargoPool) cargoPool.group.visible = false;
+
+      this.scene.remove(warmupGroup);
+      dummyGeo.dispose();
+    } catch (e) {
+      console.warn('GPU prewarm skipped:', e);
+    }
+  }
+
+  getEffectivePixelRatio() {
+    const baseDpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    return Math.max(0.5, Math.min(2.25, baseDpr * (this.settings ? this.settings.renderScaling : 1.0)));
+  }
+
+  setRenderScaling(scale) {
+    const parsed = parseFloat(scale);
+    if (isNaN(parsed)) return;
+    if (this.settings) {
+      this.settings.renderScaling = Math.max(0.5, Math.min(2.0, parsed));
+    }
+    try {
+      window.localStorage.setItem('synthcity_render_scale_v1', String(parsed));
+    } catch (e) {}
+    if (!this.renderer || !this.composer) return;
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    const pr = this.getEffectivePixelRatio();
+    this.renderer.setPixelRatio(pr);
+    this.renderer.setSize(width, height);
+    this.composer.setPixelRatio(pr);
+    this.composer.setSize(width, height);
+    if (this.fxaaPass) {
+      this.fxaaPass.material.uniforms['resolution'].value.x = 1 / (width * pr);
+      this.fxaaPass.material.uniforms['resolution'].value.y = 1 / (height * pr);
+    }
+  }
+
   onWindowResize() {
 
     const width = window.innerWidth;
     const height = window.innerHeight;
-  
+    const pr = this.renderer.getPixelRatio();
+
     this.renderer.setSize( width, height );
     this.composer.setSize( width, height );
+    if (this.fxaaPass) {
+      this.fxaaPass.material.uniforms['resolution'].value.x = 1 / (width * pr);
+      this.fxaaPass.material.uniforms['resolution'].value.y = 1 / (height * pr);
+    }
 
     this.player.onWindowResize();
-  
+
   }
 
   toggleFullMap(open) {
@@ -788,10 +1036,16 @@ class Game {
   }
 
   onEnterClick() {
-    this.init();
+    if (!this.initialized) return;
+    if (!this.bootDismissed) {
+      this.launchFromBootLoader();
+      return;
+    }
     this.initAudio();
     this.blocker.style.backgroundColor = '#25004bb9';
     this.blocker.classList.add('hide');
+    const staticGroup = document.getElementById('settingsStaticGroup');
+    if (staticGroup) staticGroup.classList.add('locked');
     if (this.clickToEngage) this.clickToEngage.style.display = 'none';
     if (this.courier) this.courier.flushPendingIntro();
     if (this.mapSystem && this.mapSystem.isOpen) {

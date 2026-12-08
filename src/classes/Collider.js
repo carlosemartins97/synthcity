@@ -31,21 +31,38 @@ class Collider {
     this.vectorFrom = new Vector2();
     this.vectorTo = new Vector2();
 
+    // Pre-allocated temporaries for zero-GC collision checks every frame
+    this._tempObj = new Object3D();
+    this._tempMatrix = new Matrix4();
+    this._tempSphere = new Sphere();
+    this._zeroCenter = new Vector3(0, 0, 0);
+
   }
 
   add(mesh) {
-
+    if (mesh._colliderIdx !== undefined && mesh._colliderIdx >= 0) return;
+    mesh._colliderIdx = this.meshes.length;
     this.meshes.push(mesh);
-
-    // console.log(this.meshes);
-
+    this._dirtyRange = true;
   }
 
-  remove(uuid) {
+  remove(uuidOrMesh) {
+    let index = -1;
+    if (typeof uuidOrMesh === 'object' && uuidOrMesh !== null) {
+      index = uuidOrMesh._colliderIdx !== undefined ? uuidOrMesh._colliderIdx : -1;
+    } else {
+      index = this.meshes.findIndex(e => e.uuid === uuidOrMesh);
+    }
+    if (index < 0 || index >= this.meshes.length) return;
 
-    const index = this.meshes.findIndex(e => e.uuid === uuid);
-    this.meshes.splice(index, 1);
-
+    const removed = this.meshes[index];
+    const last = this.meshes.pop();
+    if (index < this.meshes.length) {
+      this.meshes[index] = last;
+      last._colliderIdx = index;
+    }
+    removed._colliderIdx = -1;
+    this._dirtyRange = true;
   }
 
   intersectsSphere(pos, rad) {
@@ -54,19 +71,20 @@ class Collider {
 
     this.updateMeshesInRange(pos);
 
-    const obj = new Object3D();
-		obj.position.set( pos.x, pos.y, pos.z )
-		obj.updateMatrixWorld();
+    this._tempObj.position.set(pos.x, pos.y, pos.z);
+    this._tempObj.updateMatrixWorld();
 
-		for (let i=0; i<this.meshesInRange.length; i++) {
-			let transformMatrix = new Matrix4().copy( this.meshesInRange[i].matrixWorld ).invert().multiply( obj.matrixWorld );
-			let sphere = new Sphere( undefined, rad );
-			sphere.applyMatrix4( transformMatrix );
-			let hit = this.meshesInRange[i].geometry.boundsTree.intersectsSphere( sphere );
-			if (hit) return true;
-		}
+    for (let i = 0; i < this.meshesInRange.length; i++) {
+      this._tempMatrix.copy(this.meshesInRange[i].matrixWorld).invert().multiply(this._tempObj.matrixWorld);
+      this._tempSphere.center.copy(this._zeroCenter);
+      this._tempSphere.radius = rad;
+      this._tempSphere.applyMatrix4(this._tempMatrix);
+      if (this.meshesInRange[i].geometry.boundsTree.intersectsSphere(this._tempSphere)) {
+        return true;
+      }
+    }
 
-		return false;
+    return false;
 
   }
 
@@ -86,7 +104,7 @@ class Collider {
   updateMeshesInRange(pos) {
 
     // determine whether to update meshesInRange
-    let updateMeshesInRange = false;
+    let updateMeshesInRange = !!this._dirtyRange;
     if (this.vectorFromPrev===null) {
       this.vectorFromPrev = new Vector2(pos.x, pos.z);
       updateMeshesInRange = true;
@@ -100,21 +118,16 @@ class Collider {
       }
     }
 
-    // update meshesInRange
+    // update meshesInRange using squared distance (zero sqrt overhead)
     if (updateMeshesInRange) {
+      this._dirtyRange = false;
       this.meshesInRange = [];
-      for (let i=0; i<this.meshes.length; i++) {
-        this.vectorFrom.set( pos.x, pos.z );
-        this.vectorTo.set( this.meshes[i].position.x, this.meshes[i].position.z );
-        if ( this.vectorFrom.distanceTo(this.vectorTo) < this.maxDist ) {
+      const maxDistSq = this.maxDist * this.maxDist;
+      for (let i = 0; i < this.meshes.length; i++) {
+        const dx = pos.x - this.meshes[i].position.x;
+        const dz = pos.z - this.meshes[i].position.z;
+        if (dx * dx + dz * dz < maxDistSq) {
           this.meshesInRange.push(this.meshes[i]);
-          // debug
-          if (this.debug) {
-            this.meshes[i].material = new MeshBasicMaterial({
-              color: 0x444444,
-              wireframe: true
-            });
-          }
         }
       }
     }

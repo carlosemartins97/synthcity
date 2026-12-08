@@ -236,14 +236,11 @@ class WeatherSystem {
       const posAttr = this.rainGeometry.attributes.position;
       const arr = posAttr.array;
 
-      for (let i = 0; i < this.rainCount; i++) {
-        const idx6 = i * 6;
-        if (i >= activeCount) {
-          arr[idx6] = arr[idx6 + 1] = arr[idx6 + 2] = 0;
-          arr[idx6 + 3] = arr[idx6 + 4] = arr[idx6 + 5] = 0;
-          continue;
-        }
+      // Only iterate & draw active rain streaks (zero wasted CPU/GPU vertices in light rain!)
+      this.rainGeometry.setDrawRange(0, activeCount * 2);
 
+      for (let i = 0; i < activeCount; i++) {
+        const idx6 = i * 6;
         const idx3 = i * 3;
         let ox = this.rainOffsets[idx3] + windX * speedMult;
         let oy = this.rainOffsets[idx3 + 1] - this.rainSpeeds[i] * speedMult;

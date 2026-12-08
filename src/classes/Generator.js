@@ -1,185 +1,179 @@
-// "spawn_obj" must have methods: constructor(x, y)
-// "spawn_obj" optional methods: remove(), and update()
+// Incremental, stutter-free spatial grid generator
+// Supports synchronous initial boot fill + amortized max_spawns_per_frame streaming while moving!
 
 class Generator {
 
   constructor(options) {
+    const defaults = {
+      camera: false,
+      cell_size: 1,
+      cell_count: 10,
+      max_spawns_per_frame: 4,
+      debug: false,
+      spawn_obj: false
+    };
 
-  	// defaults
-  	var defaults = {
-  		camera: false,
-			cell_size: 1,
-			cell_count: 10,
-			debug: false,
-			spawn_obj: false
-  	}
+    this.camera = options.camera || defaults.camera;
+    this.cell_size = options.cell_size || defaults.cell_size;
+    this.cell_count = options.cell_count || defaults.cell_count;
+    this.max_spawns_per_frame = options.max_spawns_per_frame || defaults.max_spawns_per_frame;
+    this.debug = options.debug || defaults.debug;
+    this.noise = options.noise || false;
+    this.noise_scale = options.noise_scale || false;
+    this.spawn_obj = options.spawn_obj || defaults.spawn_obj;
 
-  	// init vars
-  	this.camera = options.camera || defaults.camera;
-  	
-  	this.cell_size = options.cell_size || defaults.cell_size;
-  	this.cell_count = options.cell_count || defaults.cell_count;
+    this.rad = Math.ceil(this.cell_count / 2);
+    this.radSq = this.rad * this.rad;
+    this.halfSpan = Math.floor((this.cell_count * this.cell_size) / 2);
 
-  	this.debug = options.debug || defaults.debug;
-  	this.debug_canvas = false;
-  	this.debug_canvas_ctx = false;
+    this.x = Math.floor(this.camera.position.x / this.cell_size);
+    this.z = Math.floor(this.camera.position.z / this.cell_size);
+    this.px = this.x;
+    this.pz = this.z;
 
-  	this.noise = options.noise || defaults.noise;
-  	this.noise_scale = options.noise_scale || defaults.noise_scale;
+    this.grid = new Array(this.cell_count);
+    for (let i = 0; i < this.cell_count; i++) {
+      this.grid[i] = new Array(this.cell_count).fill(null);
+    }
+    this.temp_grid = new Array(this.cell_count);
+    for (let i = 0; i < this.cell_count; i++) {
+      this.temp_grid[i] = new Array(this.cell_count).fill(null);
+    }
 
-  	this.spawn_obj = options.spawn_obj || defaults.spawn_obj;
+    this.hasPendingSpawns = true;
 
-		// init position
-  	this.x = Math.floor(this.camera.position.x / this.cell_size);
-  	this.z = Math.floor(this.camera.position.z / this.cell_size);
-  	this.px = this.x;
-  	this.pz = this.z;
-
-  	// init grid
-  	this.grid = new Array(this.cell_count);
-		for (var i=0; i<this.cell_count; i++) {
-		  this.grid[i] = new Array();
-		  for (var j=0; j<this.cell_count; j++) {
-		  	this.grid[i][j] = null;
-		  }
-		}
-
-  	// add items
-		this.add_items();
-
+    // Immediate full fill on initial load so the skyline is 100% populated on frame 1
+    this.add_items(true);
   }
 
   update() {
+    this.px = this.x;
+    this.pz = this.z;
+    this.x = Math.floor(this.camera.position.x / this.cell_size);
+    this.z = Math.floor(this.camera.position.z / this.cell_size);
 
-  	// update position
-  	this.px = this.x;
-  	this.pz = this.z;
-		this.x = Math.floor(this.camera.position.x / this.cell_size);
-  	this.z = Math.floor(this.camera.position.z / this.cell_size);
+    if (this.px !== this.x || this.pz !== this.z) {
+      this.remove_items(this.px - this.x, this.pz - this.z);
+      this.shift_grid(this.px - this.x, this.pz - this.z);
+      this.hasPendingSpawns = true;
+    }
 
-		// update grid
-		if ( this.px!=this.x || this.pz!=this.z ) {
+    // Amortize newhorizon cell spawns across frames (eliminates 152m boundary frame spikes!)
+    if (this.hasPendingSpawns) {
+      this.add_items(false);
+    }
 
-			// remove items
-			this.remove_items( this.px-this.x, this.pz-this.z );
-
-			// shift array
-			this.shift_grid( this.px-this.x, this.pz-this.z );
-
-			// add items
-			this.add_items();
-
-		}
-
-		// update items
-		this.update_items();
-
+    this.update_items();
   }
 
-  remove_items( x, y ) {
-  	var i, j;
-  	if (x<0) {
-  		for (i=0; i<this.grid.length; i++) {
-		  	for (j=0; j<-x; j++) {
-		  		if ( this.grid[i][j] != null ) {
-		  			if (typeof this.grid[i][j].remove === "function") {
-			  			this.grid[i][j].remove();
-			  		}
-		  			this.grid[i][j] = null;
-		  		}
-			  }
-			}
-  	}
-  	if (x>0) {
-  		for (i=0; i<this.grid.length; i++) {
-		  	for (j=this.grid[i].length-x; j<this.grid[i].length; j++) {
-		  		if ( this.grid[i][j] != null ) {
-		  			if (typeof this.grid[i][j].remove === "function") {
-			  			this.grid[i][j].remove();
-			  		}
-			  		this.grid[i][j] = null;
-		  		}
-			  }
-			}
-  	}
-  	if (y<0) {
-  		for (i=0; i<-y; i++) {
-		  	for (j=0; j<this.grid[i].length; j++) {
-		  		if ( this.grid[i][j] != null ) {
-		  			if (typeof this.grid[i][j].remove === "function") {
-			  			this.grid[i][j].remove();
-			  		}
-			  		this.grid[i][j] = null;
-		  		}
-			  }
-			}
-  	}
-  	if (y>0) {
-  		for (i=this.grid.length-y; i<this.grid.length; i++) {
-		  	for (j=0; j<this.grid[i].length; j++) {
-		  		if ( this.grid[i][j] != null ) {
-		  			if (typeof this.grid[i][j].remove === "function") {
-			  			this.grid[i][j].remove();
-			  		}
-			  		this.grid[i][j] = null;
-		  		}
-			  }
-			}
-  	}
+  remove_items(x, y) {
+    let i, j;
+    if (x < 0) {
+      const lim = Math.min(this.cell_count, -x);
+      for (i = 0; i < this.grid.length; i++) {
+        for (j = 0; j < lim; j++) {
+          if (this.grid[i][j] !== null) {
+            if (typeof this.grid[i][j].remove === 'function') this.grid[i][j].remove();
+            this.grid[i][j] = null;
+          }
+        }
+      }
+    }
+    if (x > 0) {
+      const start = Math.max(0, this.cell_count - x);
+      for (i = 0; i < this.grid.length; i++) {
+        for (j = start; j < this.cell_count; j++) {
+          if (this.grid[i][j] !== null) {
+            if (typeof this.grid[i][j].remove === 'function') this.grid[i][j].remove();
+            this.grid[i][j] = null;
+          }
+        }
+      }
+    }
+    if (y < 0) {
+      const lim = Math.min(this.cell_count, -y);
+      for (i = 0; i < lim; i++) {
+        for (j = 0; j < this.cell_count; j++) {
+          if (this.grid[i][j] !== null) {
+            if (typeof this.grid[i][j].remove === 'function') this.grid[i][j].remove();
+            this.grid[i][j] = null;
+          }
+        }
+      }
+    }
+    if (y > 0) {
+      const start = Math.max(0, this.cell_count - y);
+      for (i = start; i < this.cell_count; i++) {
+        for (j = 0; j < this.cell_count; j++) {
+          if (this.grid[i][j] !== null) {
+            if (typeof this.grid[i][j].remove === 'function') this.grid[i][j].remove();
+            this.grid[i][j] = null;
+          }
+        }
+      }
+    }
   }
 
-	shift_grid( x, y ) {
-		var val, i, j;
-		var temp_arr = new Array(this.grid.length);
-		for (i=0; i<this.grid.length; ++i) {
-	    temp_arr[i] = this.grid[i].slice(0);
-	  }
-		for (i=0; i<temp_arr.length; i++) {
-		  for (j=0; j<temp_arr[i].length; j++) {
-		  	if ( i-y<0 || i-y>=temp_arr.length || j-x<0 || j-x>=temp_arr[i].length ) {
-		  		val = null;
-		  	}
-		  	else {
-		  		val = temp_arr[i-y][j-x];
-		  	}
-		  	this.grid[i][j] = val;
-		  }
-		}
-	}
+  shift_grid(x, y) {
+    const len = this.cell_count;
+    for (let i = 0; i < len; i++) {
+      const srcRow = this.grid[i];
+      const dstRow = this.temp_grid[i];
+      for (let j = 0; j < len; j++) {
+        dstRow[j] = srcRow[j];
+      }
+    }
+    for (let i = 0; i < len; i++) {
+      const si = i - y;
+      const row = this.grid[i];
+      const validI = (si >= 0 && si < len);
+      for (let j = 0; j < len; j++) {
+        const sj = j - x;
+        row[j] = (validI && sj >= 0 && sj < len) ? this.temp_grid[si][sj] : null;
+      }
+    }
+  }
 
-  add_items() {
-  	var i, j, xx, zz;
-  	var rad = Math.ceil(this.cell_count/2);
-  	for (i=0; i<this.grid.length; i++) {
-	  	for (j=0; j<this.grid[i].length; j++) {
-	  		if ( this.distance( {x:rad, y:rad}, {x:i, y:j} )<=rad ) {
-		  		if (this.grid[i][j]==null) {
-			  		xx = (Math.floor(this.camera.position.x / this.cell_size) * this.cell_size) + (j*this.cell_size) - Math.floor((this.cell_count*this.cell_size)/2);
-			  		zz = (Math.floor(this.camera.position.z / this.cell_size) * this.cell_size) + (i*this.cell_size) - Math.floor((this.cell_count*this.cell_size)/2);
-			  		this.grid[i][j] = new this.spawn_obj(xx, zz);
-			  	}
-			  }
-	  	}
-	  }
+  add_items(immediate = false) {
+    const baseX = this.x * this.cell_size - this.halfSpan;
+    const baseZ = this.z * this.cell_size - this.halfSpan;
+    const budget = immediate ? Infinity : this.max_spawns_per_frame;
+    let spawned = 0;
+    let stillPending = false;
+
+    for (let i = 0; i < this.cell_count; i++) {
+      const di = i - this.rad;
+      const diSq = di * di;
+      const row = this.grid[i];
+      for (let j = 0; j < this.cell_count; j++) {
+        const dj = j - this.rad;
+        if (diSq + dj * dj <= this.radSq && row[j] === null) {
+          if (spawned >= budget) {
+            stillPending = true;
+            this.hasPendingSpawns = true;
+            return;
+          }
+          const xx = baseX + j * this.cell_size;
+          const zz = baseZ + i * this.cell_size;
+          row[j] = new this.spawn_obj(xx, zz);
+          spawned++;
+        }
+      }
+    }
+
+    this.hasPendingSpawns = stillPending;
   }
 
   update_items() {
-  	var i, j;
-  	for (i=0; i<this.grid.length; i++) {
-	  	for (j=0; j<this.grid[i].length; j++) {
-	  		if (this.grid[i][j]!=null) {
-	  			if (typeof this.grid[i][j].update === "function") {
-		  			this.grid[i][j].update();
-		  		}
-	  		}
-	  	}
-	  }
-  }
-
-  distance(p1,p2) {
-  	var dx = p2.x-p1.x;
-  	var dy = p2.y-p1.y;
-  	return Math.sqrt(dx*dx + dy*dy);
+    for (let i = 0; i < this.cell_count; i++) {
+      const row = this.grid[i];
+      for (let j = 0; j < this.cell_count; j++) {
+        const item = row[j];
+        if (item !== null && item.hasUpdates !== false && typeof item.update === 'function') {
+          item.update();
+        }
+      }
+    }
   }
 
 }

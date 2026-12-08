@@ -136,9 +136,23 @@ window.onload = function() {
 
   // world seed is locked to the canonical SynthCity map (9746)
 
+  try {
+    const savedScale = window.localStorage.getItem('synthcity_render_scale_v1');
+    if (savedScale) {
+      const radio = $('input[name=settingsRenderScaling][value="' + savedScale + '"]');
+      if (radio.length) {
+        radio.prop('checked', true);
+        window.userSettings.renderScaling = savedScale;
+      }
+    }
+  } catch (e) {}
+
   $('input[name=settingsRenderScaling]').change(function(){
     let val = $( 'input[name=settingsRenderScaling]:checked' ).val();
     window.userSettings.renderScaling = val;
+    if (window.game && typeof window.game.setRenderScaling === 'function') {
+      window.game.setRenderScaling(val);
+    }
   });
 
   $('input[name=settingsWindshieldShader]').change(function(){

@@ -115,6 +115,8 @@ class PlayerCar {
     this.smoothAvoidYaw = 0;
     this.smoothAvoidY = 0;
     this.smoothSpeedFactor = 1.0;
+    this.avoidFrameToggle = 0;
+    this.cachedAvoidResult = { avoidYaw: 0, avoidY: 0, speedFactor: 1.0 };
 
     // hud elements
     this.hudModeEl = document.getElementById('hudMode');
@@ -305,27 +307,31 @@ class PlayerCar {
 
     if (this.controller.key_pressed_l) {
       this.headlightsOn = !this.headlightsOn;
-      this.headlightSpot.visible = this.headlightsOn;
-      this.headlightBeamLeft.visible = this.headlightsOn;
-      this.headlightBeamRight.visible = this.headlightsOn;
+      if (!this.headlightsOn) {
+        // Keep SpotLight visible=true with intensity=0 so Three.js NEVER recompiles city shaders!
+        this.headlightSpot.intensity = 0;
+        this.headlightBeamLeft.visible = false;
+        this.headlightBeamRight.visible = false;
+      }
       if (window.game && window.game.mapSystem) {
         window.game.mapSystem.showToast(this.headlightsOn ? '>> FAROL: LIGADO <<' : '>> FAROL: DESLIGADO <<');
       }
     }
 
     // Smoothly adapt headlight illumination & volumetric haze to Day/Night cycle, Rain, and Camera mode
+    // IMPORTANT: Never toggle headlightSpot.visible — keep NUM_SPOT_LIGHTS constant to avoid shader recompilation hitches!
     if (this.headlightsOn) {
       const dayFactor = (window.game && window.game.weather) ? window.game.weather.dayFactor : 0;
       const rainFactor = (window.game && window.game.weather) ? window.game.weather.rainIntensity : 0;
       const nightFactor = 1.0 - dayFactor; // 1 = full night, 0 = bright day
 
-      // Real SpotLight: gentle warm illumination without harsh specular glare under night bloom
-      this.headlightSpot.intensity = 3 + nightFactor * 19;
+      this.headlightSpot.intensity = nightFactor < 0.05 ? 0 : (3 + nightFactor * 19);
 
-      // Volumetric haze beam: almost invisible by day, ultra-soft atmospheric glow at night + rain scatter
       const camMult = this.cameraMode === 'first' ? 0.65 : 1.0;
       const beamAlpha = (0.006 + nightFactor * (0.058 + rainFactor * 0.036)) * camMult;
       this.headlightBeamMat.uniforms.uIntensity.value = beamAlpha;
+      this.headlightBeamLeft.visible = nightFactor > 0.04;
+      this.headlightBeamRight.visible = nightFactor > 0.04;
     }
 
     /*--- HULL CRITICAL & TURBO BUFF TIMERS ---*/
@@ -878,6 +884,8 @@ class PlayerCar {
     this.smoothAvoidYaw = 0;
     this.smoothAvoidY = 0;
     this.smoothSpeedFactor = 1.0;
+    this.avoidFrameToggle = 0;
+    this.cachedAvoidResult = { avoidYaw: 0, avoidY: 0, speedFactor: 1.0 };
     this.velocity.multiplyScalar(0.22);
     if (this.soundChimeDown !== null) {
       if (this.soundChimeDown.isPlaying) this.soundChimeDown.stop();
@@ -885,20 +893,28 @@ class PlayerCar {
     }
   }
 
-  // Multi-height & corridor-aware BVH raycasts to smoothly dodge bridges, beams, tramways, and facades
+  // Throttled vertical BVH raycasts (every 2 frames, zero lateral rays) to dodge bridges/tramways cleanly
   computeAutopilotAvoidance() {
-    const result = { avoidYaw: 0, avoidY: 0, speedFactor: 1.0 };
+    this.avoidFrameToggle = (this.avoidFrameToggle + 1) & 1;
+    if (this.avoidFrameToggle !== 0) {
+      return this.cachedAvoidResult;
+    }
+
+    const result = this.cachedAvoidResult;
+    result.avoidYaw = 0;
+    result.avoidY = 0;
+    result.speedFactor = 1.0;
+
     if (!window.game || !window.game.collider || !window.game.collider.enabled) return result;
 
     const collider = window.game.collider;
     const origin = this.body.position;
     const dir = this.car_dir;
 
-    const probe = (yawOffset, pitchOffset, maxDist, yOff = 0) => {
-      const a = dir + yawOffset;
+    const probe = (pitchOffset, maxDist, yOff = 0) => {
       const cosP = Math.cos(pitchOffset);
       this.avoidOrigin.set(origin.x, origin.y + yOff, origin.z);
-      this.avoidRayDir.set(Math.sin(a) * cosP, Math.sin(pitchOffset), Math.cos(a) * cosP).normalize();
+      this.avoidRayDir.set(Math.sin(dir) * cosP, Math.sin(pitchOffset), Math.cos(dir) * cosP).normalize();
       const hits = collider.raycast(this.avoidOrigin, this.avoidRayDir);
       if (hits && hits.length > 0 && hits[0].distance < maxDist) {
         return hits[0].distance;
@@ -907,49 +923,25 @@ class PlayerCar {
     };
 
     // Check forward at 3 heights (-1.6m, 0m, +1.6m) so thin bridges/beams cannot slip past the hull
-    const cMid = probe(0, 0, 74, 0);
-    const cTop = probe(0, 0, 70, 1.6);
-    const cBot = probe(0, 0, 70, -1.6);
+    const cMid = probe(0, 74, 0);
+    const cTop = probe(0, 70, 1.6);
+    const cBot = probe(0, 70, -1.6);
     const centerDist = Math.min(cMid, cTop, cBot);
-
-    // Side feelers (narrow + wide) to keep spinner centered inside the 24m avenue
-    const leftNarrow = probe(0.22, 0, 44, 0);   // +12.5 deg
-    const rightNarrow = probe(-0.22, 0, 44, 0); // -12.5 deg
-    const leftWide = probe(0.50, 0, 26, 0);     // +28 deg
-    const rightWide = probe(-0.50, 0, 26, 0);   // -28 deg
-
-    const leftClear = Math.min(leftNarrow, leftWide);
-    const rightClear = Math.min(rightNarrow, rightWide);
-
-    // Gentle centering push away from building facades (never abrupt)
-    if (leftClear < 20 || rightClear < 20) {
-      const leftPush = (20 - Math.min(leftClear, 20)) / 20;
-      const rightPush = (20 - Math.min(rightClear, 20)) / 20;
-      result.avoidYaw += (rightPush - leftPush) * 0.34;
-    }
 
     // Bridge / overhead beam / frontal obstacle detection
     if (centerDist < 68) {
-      const upDist = probe(0, 0.32, 74, 1.0);
-      const downDist = probe(0, -0.32, 74, -1.0);
+      const upDist = probe(0.32, 74, 1.0);
+      const downDist = probe(-0.32, 74, -1.0);
 
       const canGoUp = origin.y < this.maxAltitude - 8;
       const canGoDown = origin.y > this.minAltitude + 10;
 
-      // Vertical escape (over or under bridges/tramways) — primary dodge in narrow avenues!
       if (canGoUp && (!canGoDown || upDist >= downDist)) {
         result.avoidY = 0.95;
       } else if (canGoDown) {
         result.avoidY = -0.95;
       }
 
-      // Only nudge horizontally if the side is actually open (> 26m) — never steer into avenue walls!
-      if (Math.max(leftClear, rightClear) > 26 && Math.abs(leftClear - rightClear) > 6) {
-        const horizUrgency = (1 - centerDist / 68) * 0.28;
-        result.avoidYaw += (leftClear > rightClear ? horizUrgency : -horizUrgency);
-      }
-
-      // Smoothly slow down as obstacle gets close so vertical dodge completes with plenty of margin
       if (centerDist < 42) {
         result.speedFactor = this.clamp(centerDist / 42, 0.22, 1.0);
       }

@@ -21,13 +21,34 @@
 
     <script src="https://code.jquery.com/jquery-3.7.1.min.js" integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo=" crossorigin="anonymous"></script>
 
-    <link rel="stylesheet" href="css/style-v6.css?v=20261208c">
+    <link rel="stylesheet" href="css/style-v6.css?v=20261208e">
 
   </head>
 
   <body>
 
-    <div id="blocker">
+    <div id="bootLoader">
+      <div class="boot-box">
+        <div class="boot-tag">CLOUDLINE EXPRESS // TERMINAL DE VOO v1.0.6</div>
+        <div class="boot-title">SYNTHCITY</div>
+        <div class="boot-sub">METRÓPOLE CANÔNICA #9746 · 6KM × 6KM</div>
+
+        <div class="boot-stage-row">
+          <span id="bootStage">INICIALIZANDO SISTEMAS...</span>
+          <span id="bootPercent">0%</span>
+        </div>
+        <div class="boot-bar-track">
+          <div id="bootProgressBar" class="boot-bar-fill"></div>
+        </div>
+        <div id="bootDetail" class="boot-detail">&gt;&gt; aguardando manifesto de assets...</div>
+
+        <button id="bootStartBtn" class="boot-start-btn" style="display:none;">[ INICIAR VOO · CLIQUE OU ESPAÇO ]</button>
+
+        <div class="boot-tip">DICA: VISITE OS SKY-DOCKS NOS TERRAÇOS [H] PARA REPARAR O CASCO E ATIVAR OVERCLOCK DE TURBO · [ESC] MENU &amp; ÁUDIO</div>
+      </div>
+    </div>
+
+    <div id="blocker" class="hide" style="background-color:#25004bb9;">
       <div id="container">
         <div class="tCol leftCol">
           <div class="tRow" style="height:100%;">
@@ -113,6 +134,21 @@
                     <span class="checkmark">[Storm]</span>
                   </label>
                 </div>
+                <div style="margin-bottom: 5px;">
+                  <span>Qualidade / Escala:</span>
+                  <label class="formCheckContainer">
+                    <input type="radio" name="settingsRenderScaling" value="0.75">
+                    <span class="checkmark">[0.75x Leve]</span>
+                  </label>
+                  <label class="formCheckContainer">
+                    <input type="radio" checked="checked" name="settingsRenderScaling" value="1">
+                    <span class="checkmark">[1.0x Padrão]</span>
+                  </label>
+                  <label class="formCheckContainer">
+                    <input type="radio" name="settingsRenderScaling" value="1.35">
+                    <span class="checkmark">[1.35x Ultra]</span>
+                  </label>
+                </div>
                 <div id="settingsStaticGroup">
                   <div style="margin-bottom: 5px;">
                     <span>Mode:</span>
@@ -123,21 +159,6 @@
                     <label class="formCheckContainer">
                       <input type="radio" name="settingsMode" value="freeroam">
                       <span class="checkmark">[Freeroam]</span>
-                    </label>
-                  </div>
-                  <div style="margin-bottom: 5px;">
-                    <span>Render Scaling:</span>
-                    <label class="formCheckContainer">
-                      <input type="radio" checked="checked" name="settingsRenderScaling" value="1">
-                      <span class="checkmark">[1.0x]</span>
-                    </label>
-                    <label class="formCheckContainer">
-                      <input type="radio" name="settingsRenderScaling" value="1.5">
-                      <span class="checkmark">[1.5x]</span>
-                    </label>
-                    <label class="formCheckContainer">
-                      <input type="radio" name="settingsRenderScaling" value="2">
-                      <span class="checkmark">[2.0x]</span>
                     </label>
                   </div>
                   <div id="settingsWindshieldShaderContainer" style="margin-bottom: 5px;">
@@ -312,10 +333,10 @@
 
     <canvas id="canvas" style="opacity:0;"></canvas>
     
-    <script src="js/ui-v3.js?v=20261208c"></script>
+    <script src="js/ui-v3.js?v=20261208e"></script>
     <script src="js/alea.js"></script>
 		<script src="js/proc-noise.js"></script>
-    <script src="dist/main.b986b0cfee6780e0675b.js" async></script>
+    <script src="dist/main.d883a5c80ddb7e0fe769.js" async></script>
 
   </body>
 </html>

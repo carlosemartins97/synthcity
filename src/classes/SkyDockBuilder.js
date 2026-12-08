@@ -7,11 +7,11 @@ import {
   TorusGeometry,
   MeshPhongMaterial,
   MeshBasicMaterial,
-  PointLight,
   CanvasTexture,
   SRGBColorSpace,
   DoubleSide
 } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 // Procedural high-detail Cyberpunk Rooftop Shop & Landing Pad builder
 // Calibrated specifically for SynthCity's strong night UnrealBloomPass (strength = 7.0)
@@ -341,14 +341,54 @@ function createVendingTexture(cfg) {
 
 export function buildSkyDockShop(cfg) {
   const group = new Group();
-  // Base sits directly on the 52m rooftop of the dedicated low-rise building
   group.position.set(cfg.x, 52.05, cfg.z);
 
-  // Shared dark metallic/architectural materials (never self-bloom!)
-  const darkMetalMat = new MeshPhongMaterial({ color: 0x151c2c, shininess: 22 });
-  const roofTrimMat = new MeshPhongMaterial({ color: 0x202a40, shininess: 30 });
-  const awningMat = new MeshPhongMaterial({ color: 0x1b2234, shininess: 12 });
-  const crateMat = new MeshPhongMaterial({ color: 0x232a38, shininess: 10 });
+  // Permanent 52m low-rise base building + ground anchored in the world (never despawns or shifts!)
+  const baseAnchorGroup = new Group();
+  baseAnchorGroup.position.set(cfg.x, 0, cfg.z);
+
+  if (window.game && window.game.assets) {
+    const groundMesh = new Mesh(
+      window.game.assets.getModel('ground'),
+      window.game.assets.getMaterial('ground')
+    );
+    groundMesh.rotateX(-Math.PI / 2);
+    baseAnchorGroup.add(groundMesh);
+  }
+
+  const baseColliderGeo = new BoxGeometry(104, 52, 104);
+  if (typeof baseColliderGeo.computeBoundsTree === 'function') {
+    baseColliderGeo.computeBoundsTree();
+  }
+  const baseColliderMat = new MeshPhongMaterial({ color: 0x10182a, shininess: 18 });
+  const baseColliderMesh = new Mesh(baseColliderGeo, baseColliderMat);
+  baseColliderMesh.position.set(cfg.x, 26, cfg.z);
+
+  const baseTrimMat = new MeshPhongMaterial({
+    color: cfg.colorHex,
+    emissive: cfg.colorHex,
+    emissiveIntensity: 0.24
+  });
+  const topBaseTrim = new Mesh(new BoxGeometry(105, 0.9, 105), baseTrimMat);
+  topBaseTrim.position.set(0, 51.4, 0);
+  baseAnchorGroup.add(topBaseTrim);
+
+  const midBaseTrim = new Mesh(new BoxGeometry(104.8, 0.65, 104.8), baseTrimMat);
+  midBaseTrim.position.set(0, 26, 0);
+  baseAnchorGroup.add(midBaseTrim);
+
+  // Close-up detail group (distance-culled beyond 950m while landmark signs stay visible!)
+  const detailGroup = new Group();
+  group.add(detailGroup);
+
+  const darkMetalMat = new MeshPhongMaterial({ color: 0x182032, shininess: 22 });
+  const staticGeos = [];
+  const pushStatic = (geo, x, y, z, rx = 0, ry = 0) => {
+    if (rx) geo.rotateX(rx);
+    if (ry) geo.rotateY(ry);
+    geo.translate(x, y, z);
+    staticGeos.push(geo);
+  };
 
   /* --- 1. PAINTED ROOFTOP HELIPAD & PARKING DECK --- */
   const padTex = createHelipadTexture(cfg);
@@ -356,17 +396,16 @@ export function buildSkyDockShop(cfg) {
     map: padTex,
     emissive: 0xffffff,
     emissiveMap: padTex,
-    emissiveIntensity: 0.14, // crisp & legible at night, zero bloom glare!
+    emissiveIntensity: 0.14,
     shininess: 8
   });
   const padMesh = new Mesh(new PlaneGeometry(54, 54), padMat);
   padMesh.rotation.x = -Math.PI / 2;
   padMesh.position.set(0, 0.15, 14);
-  group.add(padMesh);
+  detailGroup.add(padMesh);
 
-  // 4 discreet corner runway bollard lights (tiny blinking beacons, never blinding)
+  // 4 discreet corner runway bollard lights
   const strobeMats = [];
-  const postGeo = new CylinderGeometry(0.32, 0.42, 2.2, 8);
   const bulbGeo = new CylinderGeometry(0.36, 0.36, 0.55, 8);
   const padCorners = [
     [-25, 14 - 25],
@@ -376,9 +415,7 @@ export function buildSkyDockShop(cfg) {
   ];
   for (let i = 0; i < padCorners.length; i++) {
     const [px, pz] = padCorners[i];
-    const post = new Mesh(postGeo, darkMetalMat);
-    post.position.set(px, 1.1, pz);
-    group.add(post);
+    pushStatic(new CylinderGeometry(0.32, 0.42, 2.2, 8), px, 1.1, pz);
 
     const bulbMat = new MeshBasicMaterial({
       color: cfg.colorHex,
@@ -387,22 +424,33 @@ export function buildSkyDockShop(cfg) {
     });
     const bulb = new Mesh(bulbGeo, bulbMat);
     bulb.position.set(px, 2.3, pz);
-    group.add(bulb);
+    detailGroup.add(bulb);
     strobeMats.push(bulbMat);
   }
 
-  /* --- 2. CYBERPUNK ROOFTOP SHOP / KIOSK BUILDING --- */
+  /* --- 2. CYBERPUNK ROOFTOP SHOP / KIOSK BUILDING (MERGED STATIC GEOMETRY) --- */
   const shopZ = -24;
+  const pylonX = 21.5;
+  const pylonZ = shopZ + 5;
 
-  // Main kiosk structure
-  const shopBody = new Mesh(new BoxGeometry(36, 11, 15), darkMetalMat);
-  shopBody.position.set(0, 5.5, shopZ);
-  group.add(shopBody);
+  pushStatic(new BoxGeometry(36, 11, 15), 0, 5.5, shopZ);                   // shopBody
+  pushStatic(new BoxGeometry(38, 1.4, 17), 0, 11.5, shopZ);                 // shopRoof
+  pushStatic(new BoxGeometry(27, 0.65, 2.4), -1.5, 2.1, shopZ + 8.6);       // counterLedge
+  pushStatic(new BoxGeometry(30, 0.5, 5.6), -1.5, 8.2, shopZ + 9.8, 0.28);  // awning
+  pushStatic(new BoxGeometry(2.6, 5.2, 2.2), 14.8, 2.6, shopZ + 8.6);       // vendBody
+  pushStatic(new BoxGeometry(4.2, 3.0, 4.2), -21.5, 1.5, shopZ + 3);        // crate1
+  pushStatic(new BoxGeometry(3.2, 2.4, 3.2), -21.2, 4.2, shopZ + 2.8, 0, 0.35); // crate2
+  pushStatic(new BoxGeometry(6.5, 3.0, 5.0), -10, 13.7, shopZ - 2);         // hvac1
+  pushStatic(new BoxGeometry(5.0, 2.4, 4.4), -2.5, 13.4, shopZ - 2.5);      // hvac2
+  pushStatic(new CylinderGeometry(0.6, 0.6, 6.5, 8), 7, 15.2, shopZ - 3.5); // pipe
+  pushStatic(new BoxGeometry(32.8, 7.2, 1.0), 0, 15.8, shopZ + 7.2);        // signBacking
+  pushStatic(new CylinderGeometry(0.55, 0.85, 28, 8), pylonX, 14, pylonZ);  // mast
+  pushStatic(new BoxGeometry(0.7, 17.4, 5.6), pylonX, 18.5, pylonZ);        // bladeFrame
 
-  // Raised roof overhang cap
-  const shopRoof = new Mesh(new BoxGeometry(38, 1.4, 17), roofTrimMat);
-  shopRoof.position.set(0, 11.5, shopZ);
-  group.add(shopRoof);
+  // Single merged draw call for the entire static shop structure!
+  const mergedStaticGeo = mergeGeometries(staticGeos, false);
+  for (let i = 0; i < staticGeos.length; i++) staticGeos[i].dispose();
+  group.add(new Mesh(mergedStaticGeo, darkMetalMat));
 
   // Warm illuminated storefront window & service counter
   const winTex = createStorefrontWindowTexture(cfg);
@@ -415,18 +463,7 @@ export function buildSkyDockShop(cfg) {
   });
   const winMesh = new Mesh(new PlaneGeometry(26, 5.4), winMat);
   winMesh.position.set(-1.5, 4.7, shopZ + 7.56);
-  group.add(winMesh);
-
-  // External drive-thru counter ledge
-  const counterLedge = new Mesh(new BoxGeometry(27, 0.65, 2.4), roofTrimMat);
-  counterLedge.position.set(-1.5, 2.1, shopZ + 8.6);
-  group.add(counterLedge);
-
-  // Slanted corrugated awning over the service counter
-  const awning = new Mesh(new BoxGeometry(30, 0.5, 5.6), awningMat);
-  awning.position.set(-1.5, 8.2, shopZ + 9.8);
-  awning.rotation.x = 0.28;
-  group.add(awning);
+  detailGroup.add(winMesh);
 
   // Subtle awning accent trim strip
   const trimMat = new MeshPhongMaterial({
@@ -436,7 +473,7 @@ export function buildSkyDockShop(cfg) {
   });
   const awningTrim = new Mesh(new BoxGeometry(30.2, 0.35, 0.35), trimMat);
   awningTrim.position.set(-1.5, 7.45, shopZ + 12.45);
-  group.add(awningTrim);
+  detailGroup.add(awningTrim);
 
   // 5 Hanging Izakaya / Cyberpunk Lanterns under the awning
   const lanterns = [];
@@ -461,11 +498,11 @@ export function buildSkyDockShop(cfg) {
     bulb.position.y = -1.6;
     holder.add(bulb);
 
-    group.add(holder);
+    detailGroup.add(holder);
     lanterns.push(holder);
   }
 
-  // Cyber Vending Machine next to the service counter
+  // Cyber Vending Machine glowing face
   const vendTex = createVendingTexture(cfg);
   const vendFrontMat = new MeshPhongMaterial({
     map: vendTex,
@@ -473,48 +510,19 @@ export function buildSkyDockShop(cfg) {
     emissiveMap: vendTex,
     emissiveIntensity: 0.26
   });
-  const vendBody = new Mesh(new BoxGeometry(2.6, 5.2, 2.2), darkMetalMat);
-  vendBody.position.set(14.8, 2.6, shopZ + 8.6);
-  group.add(vendBody);
   const vendFace = new Mesh(new PlaneGeometry(2.3, 4.8), vendFrontMat);
   vendFace.position.set(14.8, 2.6, shopZ + 9.73);
-  group.add(vendFace);
+  detailGroup.add(vendFace);
 
-  // Side cargo crates & mechanical detail on rooftop
-  const crate1 = new Mesh(new BoxGeometry(4.2, 3.0, 4.2), crateMat);
-  crate1.position.set(-21.5, 1.5, shopZ + 3);
-  group.add(crate1);
-  const crate2 = new Mesh(new BoxGeometry(3.2, 2.4, 3.2), crateMat);
-  crate2.position.set(-21.2, 4.2, shopZ + 2.8);
-  crate2.rotation.y = 0.35;
-  group.add(crate2);
-
-  // Rooftop HVAC / AC units on top of the kiosk
-  const hvac1 = new Mesh(new BoxGeometry(6.5, 3.0, 5.0), roofTrimMat);
-  hvac1.position.set(-10, 13.7, shopZ - 2);
-  group.add(hvac1);
-  const hvac2 = new Mesh(new BoxGeometry(5.0, 2.4, 4.4), roofTrimMat);
-  hvac2.position.set(-2.5, 13.4, shopZ - 2.5);
-  group.add(hvac2);
-
-  // Exhaust chimney pipe
-  const pipe = new Mesh(new CylinderGeometry(0.6, 0.6, 6.5, 8), darkMetalMat);
-  pipe.position.set(7, 15.2, shopZ - 3.5);
-  group.add(pipe);
-
-  /* --- 3. CUSTOM HIGH-RES NEON MAIN SIGNBOARD --- */
+  /* --- 3. CUSTOM HIGH-RES NEON MAIN SIGNBOARD (ALWAYS VISIBLE LANDMARK) --- */
   const signTex = createMainSignTexture(cfg);
   const signFaceMat = new MeshPhongMaterial({
     map: signTex,
     emissive: 0xffffff,
     emissiveMap: signTex,
-    emissiveIntensity: 0.38, // calibrated sweet spot: vibrant neon, crystal clear text!
+    emissiveIntensity: 0.38,
     shininess: 20
   });
-
-  const signBacking = new Mesh(new BoxGeometry(32.8, 7.2, 1.0), darkMetalMat);
-  signBacking.position.set(0, 15.8, shopZ + 7.2);
-  group.add(signBacking);
 
   const signFront = new Mesh(new PlaneGeometry(32, 6.6), signFaceMat);
   signFront.position.set(0, 15.8, shopZ + 7.75);
@@ -526,13 +534,6 @@ export function buildSkyDockShop(cfg) {
   group.add(signBack);
 
   /* --- 4. LANDMARK VERTICAL BLADE SIGN TOWER ("SKY-DOCK // OPEN 24H") --- */
-  // Replaces the old blinding vertical beam — easily visible from the Grand Boulevard!
-  const pylonX = 21.5;
-  const pylonZ = shopZ + 5;
-  const mast = new Mesh(new CylinderGeometry(0.55, 0.85, 28, 8), darkMetalMat);
-  mast.position.set(pylonX, 14, pylonZ);
-  group.add(mast);
-
   const bladeTex = createBladeSignTexture(cfg);
   const bladeMat = new MeshPhongMaterial({
     map: bladeTex,
@@ -541,10 +542,6 @@ export function buildSkyDockShop(cfg) {
     emissiveIntensity: 0.36,
     side: DoubleSide
   });
-
-  const bladeFrame = new Mesh(new BoxGeometry(0.7, 17.4, 5.6), darkMetalMat);
-  bladeFrame.position.set(pylonX, 18.5, pylonZ);
-  group.add(bladeFrame);
 
   const bladeLeft = new Mesh(new PlaneGeometry(5.2, 16.8), bladeMat);
   bladeLeft.position.set(pylonX + 0.4, 18.5, pylonZ);
@@ -556,7 +553,7 @@ export function buildSkyDockShop(cfg) {
   bladeRight.rotation.y = -Math.PI / 2;
   group.add(bladeRight);
 
-  // Subtle rotating holographic landmark halo at top of pylon (very soft opacity)
+  // Subtle rotating holographic landmark halo at top of pylon
   const haloMat = new MeshBasicMaterial({
     color: cfg.colorHex,
     transparent: true,
@@ -568,14 +565,16 @@ export function buildSkyDockShop(cfg) {
   haloRing.rotation.x = Math.PI / 3;
   group.add(haloRing);
 
-  // Soft warm local shop light under the awning (illuminates the counter & landing apron gently)
-  const shopLight = new PointLight(0xffcf88, 5.5, 42, 1.5);
-  shopLight.position.set(-1.5, 6.2, shopZ + 11.5);
-  group.add(shopLight);
+  // Collect generated CanvasTextures so Game.prewarmGpu() can upload them upfront at boot!
+  const textures = [padTex, winTex, vendTex, signTex, bladeTex];
 
   return {
     cfg,
     group,
+    baseAnchorGroup,
+    baseColliderMesh,
+    detailGroup,
+    textures,
     strobeMats,
     lanterns,
     haloRing,

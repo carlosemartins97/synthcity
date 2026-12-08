@@ -1,3 +1,4 @@
+import { AudioContext as ThreeAudioContext } from 'three';
 import { SPEAKERS, DEFAULT_LOCALE, getStoryLocale } from '../data/story_ep01.js';
 
 class DialogueSystem {
@@ -42,10 +43,7 @@ class DialogueSystem {
 
   ensureAudioContext() {
     if (!this.audioCtx) {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (AudioCtx) {
-        this.audioCtx = new AudioCtx();
-      }
+      this.audioCtx = ThreeAudioContext.getContext();
     }
     if (this.audioCtx && this.audioCtx.state === 'suspended') {
       this.audioCtx.resume().catch(() => {});

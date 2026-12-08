@@ -98,6 +98,15 @@ export function getSkyDockAtBlock(gx, gz) {
   return null;
 }
 
+export function isNearSkyDockBlock(gx, gz, radiusBlocks = 1) {
+  for (let i = 0; i < SKY_DOCKS.length; i++) {
+    if (Math.abs(SKY_DOCKS[i].gx - gx) <= radiusBlocks && Math.abs(SKY_DOCKS[i].gz - gz) <= radiusBlocks) {
+      return true;
+    }
+  }
+  return false;
+}
+
 // 8 Hidden Black Boxes (2 per district) placed on clear avenue coordinates (ix * 152 - 12, iz * 152 - 12)
 // Altitudes strictly under 85m courier ceiling so they can always be collected during missions
 export const HIDDEN_SIGNALS = [
