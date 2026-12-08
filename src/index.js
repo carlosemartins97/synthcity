@@ -388,7 +388,7 @@ class Game {
       music: true,
       soundFx: true,
       windshieldShader: 'simple',
-      renderScaling: 1.0,
+      renderScaling: 0.75, // default quality = LEVE on first launch
       timeMode: 'dynamic',
       weatherMode: 'dynamic'
     };
