@@ -185,7 +185,7 @@ function createMainSignTexture(cfg) {
   ctx.font = 'bold 64px "Share Tech Mono", monospace';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(cfg.name, 200, 88);
+  ctx.fillText(cfg.name, 200, 88, canvas.width - 224);
 
   // Subtitle + Japanese cyberpunk flavor tag
   const jpTags = {
@@ -447,6 +447,12 @@ export function buildSkyDockShop(cfg) {
   pushStatic(new CylinderGeometry(0.55, 0.85, 28, 8), pylonX, 14, pylonZ);  // mast
   pushStatic(new BoxGeometry(0.7, 17.4, 5.6), pylonX, 18.5, pylonZ);        // bladeFrame
 
+  if (cfg.industrial) {
+    pushStatic(new BoxGeometry(7, 14, 10), -23, 7, shopZ - 7);
+    pushStatic(new BoxGeometry(7, 14, 10), 23, 7, shopZ - 7);
+    pushStatic(new BoxGeometry(48, 2.4, 3.5), 0, 13.8, shopZ - 6);
+  }
+
   // Single merged draw call for the entire static shop structure!
   const mergedStaticGeo = mergeGeometries(staticGeos, false);
   for (let i = 0; i < staticGeos.length; i++) staticGeos[i].dispose();
@@ -565,6 +571,20 @@ export function buildSkyDockShop(cfg) {
   haloRing.rotation.x = Math.PI / 3;
   group.add(haloRing);
 
+  let factoryDetail = null;
+  if (cfg.industrial) {
+    const toolBank = [];
+    for (let index = 0; index < 5; index++) {
+      const canister = new CylinderGeometry(0.55, 0.55, 2.8, 8);
+      canister.translate(-8 + index * 1.5, 3.1, shopZ + 8.5);
+      toolBank.push(canister);
+    }
+    factoryDetail = new Mesh(mergeGeometries(toolBank, false), trimMat);
+    for (const geometry of toolBank) geometry.dispose();
+    factoryDetail.visible = false;
+    detailGroup.add(factoryDetail);
+  }
+
   // Collect generated CanvasTextures so Game.prewarmGpu() can upload them upfront at boot!
   const textures = [padTex, winTex, vendTex, signTex, bladeTex];
 
@@ -572,6 +592,7 @@ export function buildSkyDockShop(cfg) {
     cfg,
     group,
     baseAnchorGroup,
+    factoryDetail,
     baseColliderMesh,
     detailGroup,
     textures,

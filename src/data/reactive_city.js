@@ -2,6 +2,8 @@
 // Contextual NORA-7 Reactions, and Synth FM 104.9 Live City Bulletins (pt-BR)
 // All voice lines follow the exact { id, speaker, text } schema for scripts/generate_voices.py
 
+import { PARTS_FACTORY } from './commerce.js';
+
 export const SKY_DOCKS = [
   {
     id: 'dock_core',
@@ -86,6 +88,23 @@ export const SKY_DOCKS = [
       speaker: 'nora',
       text: 'Chá quente na garagem industrial! Nada mal pra enfrentar a neblina pesada daqui. Overclock de turbo ativado.'
     }
+  },
+  {
+    id: PARTS_FACTORY.dockId,
+    name: 'FÁBRICA DE PEÇAS',
+    subtitle: 'MONTAGEM & BLINDAGEM',
+    district: 'violet_industrial',
+    gx: 12,
+    gz: -3,
+    x: 12 * 152 + 64,
+    y: 52.5,
+    z: -3 * 152 + 64,
+    colorHex: 0xffae46,
+    cssColor: '#ffae46',
+    foodName: 'TÔNICO INDUSTRIAL',
+    foodPrice: 25,
+    repairPrice: 40,
+    industrial: true
   }
 ];
 

@@ -1649,7 +1649,7 @@ class MapSystem {
       ctx.fillStyle = '#ffd24d';
       ctx.font = 'bold 11px "Share Tech Mono", monospace';
       ctx.textAlign = 'left';
-      ctx.fillText(`S.O.S. CARGA (${sdist}M | ${Math.ceil(sosCargoFull.timeLeft)}S)`, sx + 12, sy + 4);
+      ctx.fillText(`S.O.S. (${sdist}M · ALT ${sosCargoFull.y}M · ${Math.ceil(sosCargoFull.timeLeft)}S)`, sx + 12, sy + 4);
     }
 
     // Player arrow (rotated to heading on North-up map)

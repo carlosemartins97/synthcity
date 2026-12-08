@@ -582,6 +582,7 @@ class Game {
       this.progress = new ProgressSave(() => {
         this.mapSystem.showToast('>> SAVE INDISPONÍVEL NO NAVEGADOR · PROGRESSO APENAS NESTA SESSÃO <<');
       });
+      this.player.applyPartUpgrades(this.progress);
       this.dialogue = new DialogueSystem({ locale: 'pt-BR' });
       this.courier = new CourierSystem({
         progress: this.progress,
@@ -816,7 +817,7 @@ class Game {
 
     // update
 
-    this.player.update();
+    this.player.update(delta);
     if (this.radio) this.radio.update();
     if (this.dialogue) this.dialogue.update(delta, this.playerController);
     if (this.courier) this.courier.update(delta, this.playerController);

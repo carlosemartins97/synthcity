@@ -31,3 +31,23 @@ export const SIGNAL_BROKER = {
   revealPrice: 65,
   leadRadius: 90
 };
+
+export const SALVAGE = {
+  scrapPerCargo: 2,
+  recoveriesPerRecord: 3
+};
+
+export const PAWN_SHOP = {
+  dockId: 'dock_crimson',
+  scrapPrice: 35,
+  recordPrice: 60
+};
+
+export const PARTS_FACTORY = {
+  dockId: 'parts_factory',
+  upgrades: [
+    { id: 'extended_turbo', name: 'CÉLULA DE TURBO', effect: '+30% AUTONOMIA', price: 450, multiplier: 1.3 },
+    { id: 'fast_recharge', name: 'RECARGA RÁPIDA', effect: '+25% TAXA DE RECARGA', price: 500, multiplier: 1.25 },
+    { id: 'impact_armor', name: 'BLINDAGEM', effect: '−25% DANO DE COLISÃO', price: 550, multiplier: 0.75 }
+  ]
+};

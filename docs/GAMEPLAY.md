@@ -24,7 +24,7 @@ Guia completo de controles, mecânicas de voo, câmera, turbo, colisões, clima/
 | `1` / `2` | Seleciona resposta em diálogos ou usa reparo e comida no **Sky-Dock** |
 | `3` | Registra o retorno na **Cápsula** |
 | `4` / `5` | Usa as opções comerciais da **Cloudline Supply** ou do **Corretor** |
-| `4` ou `6` | Fecha o painel do Sky-Dock. Use `4` no Emerald e Crimson ou `6` no Central e Violet |
+| `4` a `7` | Usa as opções do local. A última linha do painel sempre fecha o atendimento |
 | `B` | Alterna estação de rádio (**ALL MIX → NIGHT DRIVE → CHILL WAVE**) |
 | `[` / `]` | Música anterior / próxima faixa no rádio |
 | `P` | Pausar / retomar música |
@@ -129,9 +129,9 @@ Inspirado em **Cloudpunk**, o modo de entregas traz narrativa pelo rádio com le
 
 ## 7. Sky-Docks Fixos, Sinais Ocultos & Cidade Reativa
 
-- **4 Sky-Docks Fixos nos Terraços (`[H]`):**
+- **5 Sky-Docks Fixos nos Terraços (`[H]`):**
   - Posicionados fora das avenidas em prédios baixos dedicados (`52m`, abaixo do teto de `85m`), com vizinhança 100% fixa/determinística e visual detalhado de lojinha cyberpunk (placas neon exclusivas, vitrine iluminada, lanternas, máquina de bebidas e heliponto pintado):
-    - `SKY-DOCK CENTRAL` (*NEON CORE*), `EMERALD SKY-CAFE` (*EMERALD SPIRE*), `CRIMSON NOODLE BAR` (*CRIMSON SECTOR*) e `VIOLET GARAGE` (*VIOLET INDUSTRIAL*).
+    - `SKY-DOCK CENTRAL` (*NEON CORE*), `EMERALD SKY-CAFE` (*EMERALD SPIRE*), `CRIMSON NOODLE BAR` (*CRIMSON SECTOR*) e `VIOLET GARAGE` e `FÁBRICA DE PEÇAS` (*VIOLET INDUSTRIAL*).
   - Ao desacelerar/pairar sobre o heliponto, abre o painel centralizado:
     - **`[1]`** Reparar Casco 100% + Turbo (`40₵`, ou cortesia se estiver com casco cheio/sem créditos).
     - **`[2]`** Comprar comida/bebida local (`25₵`) → ativa **⚡ OVERCLOCK** (recarga +40% e menor consumo de turbo por 3 minutos) + diálogo exclusivo da `NORA-7`.
@@ -154,3 +154,9 @@ Inspirado em **Cloudpunk**, o modo de entregas traz narrativa pelo rádio com le
 - **Scanner de Contratos (`5`):** custa **300₵** na Cloudline Supply do Sky-Dock Central e abre após a primeira entrega. Depois de instalar, pressione `5` novamente para aceitar a oferta exibida. Há um contrato extra ativo por vez, entre quatro rotas que voltam ao catálogo em sequência.
 - **Rota extra:** siga o marcador ciano e chegue ao ponto de coleta e ao ponto de entrega a até **85 m de altitude**. Use `N` ou clique nos marcadores do mapa para alternar entre o extra, o episódio e o pin pessoal. A Cápsula preserva a etapa do contrato extra. Ao concluir, o pagamento entra na carteira e a rota do episódio volta a ficar ativa, se houver.
 - **Corretor de Informações:** funciona no **Violet Garage** após a primeira entrega. Pressione `4` para reduzir a área de busca da Caixa oferecida a **90 m** por **30₵**, ou `5` para revelar a posição por **65₵**. Se você já comprou a pista daquela Caixa, a revelação custa os **35₵** restantes. Abra `M` e clique no marcador roxo para usar a posição revelada como pin do GPS. O mapa guarda a informação comprada até a coleta.
+
+## 10. Salvamento, Penhor e Fábrica de Peças
+
+- **Salvamento:** siga um S.O.S. até a carga e aproxime-se do contêiner a cerca de **52 m de altitude**, antes de o sinal expirar. Cada resgate rende **250₵** e **2 sucatas**. A cada três resgates, o jogador também recupera uma **cópia de registro**. O inventário é salvo junto com o crédito.
+- **Penhor:** depois da primeira entrega, paire sobre o **Crimson Noodle Bar** e pressione `4` para vender o lote por **35₵ por sucata** e **60₵ por cópia**. O painel mostra o total antes da venda. As Caixas-Pretas permanecem na coleção. Use `5` para sair.
+- **Fábrica de Peças:** o heliponto próprio fica no **Violet Industrial**. Depois da primeira entrega, use `4` para comprar a **Célula de Turbo** (**450₵**, +30% de autonomia), `5` para **Recarga Rápida** (**500₵**, +25% na taxa de recarga) e `6` para **Blindagem** (**550₵**, −25% de dano de colisão). As peças equipam na hora e permanecem instaladas ao voltar pela Cápsula. Use `7` para sair.

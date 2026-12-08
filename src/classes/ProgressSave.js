@@ -20,6 +20,9 @@ export class ProgressSave {
       sideContract: null,
       sideContractsCompleted: 0,
       signalIntel: {},
+      salvagedCargo: 0,
+      scrap: 0,
+      recordCopies: 0,
       episode: null
     };
 

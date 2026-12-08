@@ -1,3 +1,4 @@
+import { PARTS_FACTORY } from '../data/commerce.js';
 import {
   Mesh,
   PointLight,
@@ -62,8 +63,9 @@ class PlayerCar {
     // turbo (nitro) settings
     this.turbo = 100;
     this.turboMax = 100;
-    this.turboDrainRate = 0.55;
-    this.turboRechargeRate = 0.32;
+    this.turboDrainRate = 33; // energy units per second
+    this.turboRechargeRate = 19.2;
+    this.impactDamageMultiplier = 1;
     this.turboCooldown = false;
     this.turboActive = false;
     this.turboMultiplier = 2.1;
@@ -280,7 +282,8 @@ class PlayerCar {
     this.height_step = Math.PI;
   }
 
-  update() {
+  update(delta = 1 / 60) {
+    const elapsed = Math.min(delta, 0.1);
 
     /*--- CAMERA MODE TOGGLE (V / C) ---*/
 
@@ -337,7 +340,7 @@ class PlayerCar {
     /*--- HULL CRITICAL & TURBO BUFF TIMERS ---*/
 
     if (this.turboBuffTimer > 0) {
-      this.turboBuffTimer = Math.max(0, this.turboBuffTimer - 0.016);
+      this.turboBuffTimer = Math.max(0, this.turboBuffTimer - elapsed);
     }
     this.hullCritical = this.hull <= 15;
     if (this.hullCritical) {
@@ -357,15 +360,15 @@ class PlayerCar {
 
     if (wantsTurbo && !this.turboCooldown && this.turbo > 0) {
       this.turboActive = true;
-      this.turbo = Math.max(0, this.turbo - drainRate);
+      this.turbo = Math.max(0, this.turbo - drainRate * elapsed);
       if (this.turbo <= 0) {
         this.turboActive = false;
         this.turboCooldown = true;
       }
     } else {
       this.turboActive = false;
-      this.turbo = Math.min(this.turboMax, this.turbo + rechargeRate);
-      if (this.turboCooldown && this.turbo >= 20) {
+      this.turbo = Math.min(this.turboMax, this.turbo + rechargeRate * elapsed);
+      if (this.turboCooldown && this.turbo >= this.turboMax * 0.2) {
         this.turboCooldown = false;
       }
     }
@@ -801,12 +804,12 @@ class PlayerCar {
       this.hudAltEl.textContent = Math.round(this.body.position.y);
     }
     if (this.hudTurboBarEl) {
-      this.hudTurboBarEl.style.width = Math.round(this.turbo) + '%';
+      this.hudTurboBarEl.style.width = Math.round(this.turbo / this.turboMax * 100) + '%';
       this.hudTurboBarEl.classList.toggle('active', this.turboActive);
       this.hudTurboBarEl.classList.toggle('cooldown', this.turboCooldown);
     }
     if (this.hudTurboValEl) {
-      this.hudTurboValEl.textContent = this.hullCritical ? 'LOCKED' : (Math.round(this.turbo) + '%');
+      this.hudTurboValEl.textContent = this.hullCritical ? 'LOCKED' : (Math.round(this.turbo / this.turboMax * 100) + '%');
     }
     if (this.hudHullBarEl) {
       const hullPct = Math.round(this.hull);
@@ -956,7 +959,7 @@ class PlayerCar {
     if (now - this.lastDamageTime > 450) {
       this.lastDamageTime = now;
       const dmg = Math.round(this.clamp(5 + moveLen * 8, 5, 18));
-      this.hull = Math.max(0, this.hull - dmg);
+      this.hull = Math.max(0, this.hull - dmg * this.impactDamageMultiplier);
       this.spawnSparks(this.body.position, 24);
 
       if (this.hull <= 15 && !this.hullCriticalNotified) {
@@ -1036,6 +1039,15 @@ class PlayerCar {
       this.hullCritical = false;
       this.hullCriticalNotified = false;
     }
+  }
+
+  applyPartUpgrades(progress) {
+    const [capacity, recharge, armor] = PARTS_FACTORY.upgrades;
+    const chargeRatio = this.turbo / this.turboMax;
+    this.turboMax = 100 * (progress.hasEquipment(capacity.id) ? capacity.multiplier : 1);
+    this.turboRechargeRate = 19.2 * (progress.hasEquipment(recharge.id) ? recharge.multiplier : 1);
+    this.impactDamageMultiplier = progress.hasEquipment(armor.id) ? armor.multiplier : 1;
+    this.turbo = this.turboMax * chargeRatio;
   }
 
   refillTurbo() {

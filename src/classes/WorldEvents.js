@@ -1,3 +1,4 @@
+import { SALVAGE } from '../data/commerce.js';
 import {
   Group,
   Mesh,
@@ -517,7 +518,7 @@ class WorldEvents {
 
     if (this.mapSystem) {
       const dist = Math.round(Math.hypot(pos.x - playerPos.x, pos.z - playerPos.z));
-      this.mapSystem.showToast(`>> SINAL S.O.S.: CARGA PERDIDA A ${dist}M <<`);
+      this.mapSystem.showToast(`>> SINAL S.O.S.: CARGA A ${dist}M · ALT ${y}M <<`);
     }
   }
 
@@ -551,17 +552,25 @@ class WorldEvents {
     lc.beamOuterMat.opacity = 0.12 * beamFade;
     lc.beamInnerMat.opacity = 0.25 * beamFade;
 
-    // Collect Lost Cargo!
-    if (dist < 42) {
+    // Salvage only while the signal is active and the spinner is near the crate.
+    if (lc.timeLeft > 0 && dist < 42 && Math.abs(playerPos.y - lc.y) < 30) {
       this.clearLostCargo();
       this.nextCargoTimer = 45 + Math.random() * 30;
-      if (this.courier) {
-        this.progress.commit({}, 250);
+      let rewardLabel = 'CARGA PERDIDA RECOLHIDA';
+      if (this.progress) {
+        const { salvagedCargo, scrap, recordCopies } = this.progress.data;
+        const total = salvagedCargo + 1;
+        const foundRecord = total % SALVAGE.recoveriesPerRecord === 0;
+        this.progress.commit({
+          salvagedCargo: total,
+          scrap: scrap + SALVAGE.scrapPerCargo,
+          recordCopies: recordCopies + Number(foundRecord)
+        }, 250);
         this.courier.updateCreditsHud();
+        rewardLabel += ` · +250₵ · +${SALVAGE.scrapPerCargo} SUCATAS`;
+        if (foundRecord) rewardLabel += ' · +1 CÓPIA DE REGISTRO';
       }
-      if (this.mapSystem) {
-        this.mapSystem.showToast('>> CARGA PERDIDA COLETADA (+250₵) <<');
-      }
+      this.mapSystem?.showToast(`>> ${rewardLabel} <<`);
       if (window.game && window.game.player && window.game.player.soundChimeUp) {
         const s = window.game.player.soundChimeUp;
         if (s.isPlaying) s.stop();

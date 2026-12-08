@@ -19,7 +19,7 @@ import {
 } from '../data/reactive_city.js';
 import { buildSkyDockShop } from './SkyDockBuilder.js';
 
-import { BASE_SIGNAL_RANGE, CONTRACT_SCANNER, LONG_RANGE_RADAR, SIGNAL_BROKER } from '../data/commerce.js';
+import { BASE_SIGNAL_RANGE, CONTRACT_SCANNER, LONG_RANGE_RADAR, PARTS_FACTORY, PAWN_SHOP, SIGNAL_BROKER } from '../data/commerce.js';
 
 class CityReactivity {
 
@@ -48,6 +48,24 @@ class CityReactivity {
     this.dockOpt1El = document.getElementById('skydockOpt1');
     this.dockOpt2El = document.getElementById('skydockOpt2');
     this.dockExitKeyEl = document.getElementById('skydockExitKey');
+    this.pawnPanelEl = document.getElementById('skydockPawn');
+    this.pawnInventoryEl = document.getElementById('skydockPawnInventory');
+    this.pawnValueEl = document.getElementById('skydockPawnValue');
+    this.factoryPanelEl = document.getElementById('skydockFactory');
+    this.factoryRows = PARTS_FACTORY.upgrades.map((part, index) => {
+      const row = document.createElement('div');
+      row.className = 'skydock-opt';
+      const key = document.createElement('span');
+      key.className = 'skydock-key';
+      key.textContent = index + 4;
+      const label = document.createElement('span');
+      label.textContent = `${part.name} · ${part.effect}`;
+      const status = document.createElement('span');
+      status.className = 'skydock-price';
+      row.append(key, label, status);
+      this.factoryPanelEl.append(row);
+      return status;
+    });
     this.dockRadarEl = document.getElementById('skydockRadar');
     this.dockRadarStatusEl = document.getElementById('skydockRadarStatus');
     this.dockScannerEl = document.getElementById('skydockScanner');
@@ -132,6 +150,9 @@ class CityReactivity {
       }
 
       const nearDetail = dist2D < 950;
+      if (dock.factoryDetail) {
+        dock.factoryDetail.visible = dist2D < 500 && window.game.settings.renderScaling >= 1.35;
+      }
       if (dock.detailGroup && dock.detailGroup.visible !== nearDetail) {
         dock.detailGroup.visible = nearDetail;
       }
@@ -206,8 +227,12 @@ class CityReactivity {
         } else if (controller[`key_pressed_${exitKey}`]) {
           this.dismissedDockId = dockId;
           this.closeDockMenu();
+        } else if (dockId === PARTS_FACTORY.dockId) {
+          const index = PARTS_FACTORY.upgrades.findIndex((_, idx) => controller[`key_pressed_${idx + 4}`]);
+          if (index >= 0) this.buyPart(PARTS_FACTORY.upgrades[index]);
         } else if (controller.key_pressed_4) {
-          if (dockId === SIGNAL_BROKER.dockId) this.buySignalIntel('area');
+          if (dockId === PAWN_SHOP.dockId) this.sellSalvage();
+          else if (dockId === SIGNAL_BROKER.dockId) this.buySignalIntel('area');
           else this.buyRadar();
         } else if (controller.key_pressed_5) {
           if (dockId === SIGNAL_BROKER.dockId) this.buySignalIntel('exact');
@@ -218,6 +243,8 @@ class CityReactivity {
   }
 
   dockExitKey(dockId) {
+    if (dockId === PARTS_FACTORY.dockId) return 4 + PARTS_FACTORY.upgrades.length;
+    if (dockId === PAWN_SHOP.dockId) return 5;
     return dockId === CONTRACT_SCANNER.dockId || dockId === SIGNAL_BROKER.dockId ? 6 : 4;
   }
 
@@ -296,6 +323,24 @@ class CityReactivity {
         : active ? 'EM ANDAMENTO' : `+${this.sideContracts.offer.reward}₵`;
     }
 
+    const pawn = dock.id === PAWN_SHOP.dockId;
+    this.pawnPanelEl.hidden = !pawn;
+    if (pawn) {
+      const { scrap, recordCopies } = this.progress.data;
+      this.pawnInventoryEl.textContent = `PENHOR · SUCATA: ${scrap} · CÓPIAS DE REGISTROS: ${recordCopies}`;
+      const value = this.salvageValue();
+      this.pawnValueEl.textContent = !unlocked ? 'APÓS 1ª ENTREGA' : value ? `+${value}₵` : 'SEM MATERIAL';
+    }
+
+    const factory = dock.id === PARTS_FACTORY.dockId;
+    this.factoryPanelEl.hidden = !factory;
+    if (factory) {
+      PARTS_FACTORY.upgrades.forEach((part, index) => {
+        this.factoryRows[index].textContent = !unlocked ? 'BLOQUEADO'
+          : this.progress.hasEquipment(part.id) ? 'INSTALADA' : `${part.price}₵`;
+      });
+    }
+
     const broker = dock.id === SIGNAL_BROKER.dockId;
     this.dockBrokerEl.hidden = !broker;
     if (!broker) return;
@@ -307,6 +352,50 @@ class CityReactivity {
     this.dockBrokerLeadPriceEl.textContent = !offer ? 'INDISPONÍVEL'
       : offer.hasLead ? 'COMPRADA' : `${SIGNAL_BROKER.leadPrice}₵`;
     this.dockBrokerRevealPriceEl.textContent = offer ? `${offer.revealPrice}₵` : 'INDISPONÍVEL';
+  }
+
+  salvageValue() {
+    const { scrap, recordCopies } = this.progress.data;
+    return scrap * PAWN_SHOP.scrapPrice + recordCopies * PAWN_SHOP.recordPrice;
+  }
+
+  sellSalvage() {
+    if (!this.progress.data.commerceUnlocked) {
+      this.mapSystem.showToast('>> PENHOR ABRE APÓS A PRIMEIRA ENTREGA <<');
+      return;
+    }
+    const value = this.salvageValue();
+    if (!value) {
+      this.mapSystem.showToast('>> SEM MATERIAL PARA VENDA · PROCURE CARGAS S.O.S. <<');
+      return;
+    }
+
+    this.progress.commit({ scrap: 0, recordCopies: 0 }, value);
+    this.courier.updateCreditsHud();
+    this.renderDockMenuText();
+    this.playChime();
+    this.mapSystem.showToast(`>> LOTE VENDIDO NO PENHOR (+${value}₵) <<`);
+  }
+
+  buyPart(part) {
+    if (!this.progress.data.commerceUnlocked) {
+      this.mapSystem.showToast('>> FÁBRICA ABRE APÓS A PRIMEIRA ENTREGA <<');
+      return;
+    }
+    if (this.progress.hasEquipment(part.id)) {
+      this.mapSystem.showToast(`>> ${part.name} JÁ INSTALADA <<`);
+      return;
+    }
+    if (!this.progress.buy(part)) {
+      this.mapSystem.showToast(`>> CRÉDITOS INSUFICIENTES (${part.price}₵) <<`);
+      return;
+    }
+
+    this.player.applyPartUpgrades(this.progress);
+    this.courier.updateCreditsHud();
+    this.renderDockMenuText();
+    this.playChime();
+    this.mapSystem.showToast(`>> ${part.name} · ${part.effect} (−${part.price}₵) <<`);
   }
 
   getBrokerAvailabilityMessage() {
