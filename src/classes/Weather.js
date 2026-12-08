@@ -19,27 +19,39 @@ class WeatherSystem {
     this.nightEnv = params.nightEnv;
     this.dayEnv = params.dayEnv;
 
-    // modes: timeMode ('night' | 'day' | 'dynamic'), weatherMode ('clear' | 'rain' | 'storm')
-    this.timeMode = params.timeMode || 'night';
-    this.weatherMode = params.weatherMode || 'clear';
+    // modes: timeMode ('dynamic' | 'night' | 'day'), weatherMode ('dynamic' | 'clear' | 'rain' | 'storm')
+    this.timeMode = params.timeMode || 'dynamic';
+    this.weatherMode = params.weatherMode || 'dynamic';
 
-    // 0 = full night, 1 = full day
+    // 0 = full night, 1 = full day (start at cyberpunk night and smoothly progress)
     this.dayFactor = this.timeMode === 'day' ? 1 : 0;
-    this.dynamicPhase = this.timeMode === 'day' ? Math.PI : 0;
-    this.dynamicSpeed = 0.04; // full cycle ~2.5 minutes
+    this.dynamicPhase = this.timeMode === 'day' ? Math.PI : 0.15;
+    this.dynamicSpeed = 0.025; // smooth ~4-minute full day/night cycle
 
-    // pre-allocated colors for smooth interpolation
+    // Continuous weather intensities for butter-smooth transitions (zero hard cuts)
+    this.rainIntensity = this.weatherMode === 'storm' ? 1.0 : (this.weatherMode === 'rain' ? 0.55 : 0.0);
+    this.stormIntensity = this.weatherMode === 'storm' ? 1.0 : 0.0;
+
+    // Dynamic weather cycle state
+    this.dynamicWeatherStates = ['clear', 'rain', 'storm', 'rain'];
+    this.dynamicWeatherIndex = 0;
+    this.dynamicWeatherTimer = 28; // seconds until first weather shift
+
+    // Pre-allocated colors for smooth interpolation
     this.nightFogColor = new Color(this.nightEnv.fog.color);
+    this.twilightFogColor = new Color(0x4b2152); // rich synthwave dusk/dawn haze
     this.dayFogColor = new Color(this.dayEnv.fog.color);
     this.stormFogColor = new Color(0x0b0f1c);
+    this.lightningFogColor = new Color(0x99ccff);
     this.currentFogColor = new Color();
 
     this.nightSunColor = new Color(this.nightEnv.sun.color);
+    this.twilightSunColor = new Color(0xff5e7e);
     this.daySunColor = new Color(this.dayEnv.sun.color);
     this.nightAmbientColor = new Color(this.nightEnv.ambient.color);
     this.dayAmbientColor = new Color(this.dayEnv.ambient.color);
 
-    // lightning
+    // Lightning
     this.lightningLight = new DirectionalLight(0xcce6ff, 0);
     this.lightningLight.position.set(0.3, 1, 0.2);
     this.scene.add(this.lightningLight);
@@ -47,13 +59,13 @@ class WeatherSystem {
     this.nextLightningTimer = 2 + Math.random() * 4;
     this.lightningDoubleFlash = false;
 
-    // rain streaks
+    // Rain streaks
     this.rainCount = 1600;
     this.rainArea = 160;
     this.rainHeight = 110;
     this.rainOffsets = new Float32Array(this.rainCount * 3);
     this.rainSpeeds = new Float32Array(this.rainCount);
-    this.rainPositions = new Float32Array(this.rainCount * 6); // 2 vertices per streak
+    this.rainPositions = new Float32Array(this.rainCount * 6);
 
     for (let i = 0; i < this.rainCount; i++) {
       this.rainOffsets[i * 3] = (Math.random() - 0.5) * this.rainArea;
@@ -67,7 +79,7 @@ class WeatherSystem {
     this.rainMaterial = new LineBasicMaterial({
       color: 0x88ccff,
       transparent: true,
-      opacity: 0.35,
+      opacity: 0.0,
       depthWrite: false
     });
 
@@ -79,6 +91,7 @@ class WeatherSystem {
     // HUD elements
     this.hudTimeEl = document.getElementById('hudTime');
     this.hudWeatherEl = document.getElementById('hudWeather');
+    this.hudUpdateTimer = 0;
 
     this.lastSkyIsDay = null;
     this.applyEnvironment(0);
@@ -86,76 +99,112 @@ class WeatherSystem {
   }
 
   cycleTimeMode() {
-    const order = ['night', 'day', 'dynamic'];
+    const order = ['dynamic', 'night', 'day'];
     const idx = order.indexOf(this.timeMode);
     this.timeMode = order[(idx + 1) % order.length];
-    if (this.timeMode === 'night') {
-      this.dayFactor = 0;
-    } else if (this.timeMode === 'day') {
-      this.dayFactor = 1;
-    } else {
-      // start dynamic smoothly from current dayFactor
-      this.dynamicPhase = Math.acos(1 - 2 * this.dayFactor);
+    if (this.timeMode === 'dynamic') {
+      const clamped = Math.max(0, Math.min(1, this.dayFactor));
+      this.dynamicPhase = Math.acos(1 - 2 * clamped);
     }
     this.updateHud();
   }
 
   cycleWeatherMode() {
-    const order = ['clear', 'rain', 'storm'];
+    const order = ['dynamic', 'clear', 'rain', 'storm'];
     const idx = order.indexOf(this.weatherMode);
     this.weatherMode = order[(idx + 1) % order.length];
-    this.nextLightningTimer = 1.2 + Math.random() * 2.5;
+    this.nextLightningTimer = 1.5 + Math.random() * 2.5;
     this.updateHud();
+  }
+
+  // Smoothly nudge dynamic weather (used by Courier contracts without snapping!)
+  nudgeWeather(targetState) {
+    if (!targetState) return;
+    if (this.weatherMode === 'dynamic') {
+      const idx = this.dynamicWeatherStates.indexOf(targetState);
+      if (idx !== -1) {
+        this.dynamicWeatherIndex = idx;
+        this.dynamicWeatherTimer = 50;
+      }
+    } else {
+      this.weatherMode = targetState;
+    }
+    this.updateHud();
+  }
+
+  getActiveWeatherState() {
+    return this.weatherMode === 'dynamic'
+      ? this.dynamicWeatherStates[this.dynamicWeatherIndex]
+      : this.weatherMode;
   }
 
   update(delta, playerPos) {
     const dt = Math.min(delta || 0.016, 0.1);
 
-    // 1. Update dayFactor
+    // 1. Smoothly update dayFactor (time of day)
     if (this.timeMode === 'dynamic') {
       this.dynamicPhase += dt * this.dynamicSpeed;
       this.dayFactor = (1 - Math.cos(this.dynamicPhase)) * 0.5;
     } else {
-      const target = this.timeMode === 'day' ? 1 : 0;
-      this.dayFactor += (target - this.dayFactor) * Math.min(1, dt * 3.5);
+      const targetDay = this.timeMode === 'day' ? 1 : 0;
+      // Smooth ~4-second ease between day and night
+      this.dayFactor += (targetDay - this.dayFactor) * Math.min(1, dt * 0.65);
     }
 
-    // 2. Update lightning in storm mode
-    if (this.weatherMode === 'storm') {
+    // 2. Smoothly update dynamic weather cycle
+    if (this.weatherMode === 'dynamic') {
+      this.dynamicWeatherTimer -= dt;
+      if (this.dynamicWeatherTimer <= 0) {
+        this.dynamicWeatherIndex = (this.dynamicWeatherIndex + 1) % this.dynamicWeatherStates.length;
+        this.dynamicWeatherTimer = 38 + Math.random() * 26;
+      }
+    }
+
+    const activeWeather = this.getActiveWeatherState();
+    const targetRain = activeWeather === 'storm' ? 1.0 : (activeWeather === 'rain' ? 0.55 : 0.0);
+    const targetStorm = activeWeather === 'storm' ? 1.0 : 0.0;
+
+    // Gradual atmospheric easing (~4-6 seconds for full clear <-> storm transition)
+    this.rainIntensity += (targetRain - this.rainIntensity) * Math.min(1, dt * 0.35);
+    this.stormIntensity += (targetStorm - this.stormIntensity) * Math.min(1, dt * 0.30);
+    if (this.rainIntensity < 0.004 && targetRain === 0) this.rainIntensity = 0;
+    if (this.stormIntensity < 0.004 && targetStorm === 0) this.stormIntensity = 0;
+
+    // 3. Lightning in storm conditions (scales smoothly with stormIntensity)
+    if (this.stormIntensity > 0.55) {
       this.nextLightningTimer -= dt;
       if (this.nextLightningTimer <= 0) {
-        this.lightningIntensity = 4.0 + Math.random() * 4.0;
+        this.lightningIntensity = (3.5 + Math.random() * 4.0) * this.stormIntensity;
         if (!this.lightningDoubleFlash && Math.random() < 0.5) {
           this.lightningDoubleFlash = true;
           this.nextLightningTimer = 0.12 + Math.random() * 0.12;
         } else {
           this.lightningDoubleFlash = false;
-          this.nextLightningTimer = 3.0 + Math.random() * 6.5;
+          this.nextLightningTimer = 3.2 + Math.random() * 6.5;
         }
       }
-      this.lightningIntensity = Math.max(0, this.lightningIntensity - dt * 18);
+      this.lightningIntensity = Math.max(0, this.lightningIntensity - dt * 16);
     } else {
-      this.lightningIntensity = 0;
+      this.lightningIntensity = Math.max(0, this.lightningIntensity - dt * 16);
     }
     this.lightningLight.intensity = this.lightningIntensity;
 
-    // 3. Apply environment lighting, fog, sky, bloom, emissive
+    // 4. Apply environment lighting, fog, twilight haze, sky, bloom, emissive
     this.applyEnvironment(this.lightningIntensity);
 
-    // 4. Update rain particles
-    if (this.weatherMode === 'clear') {
+    // 5. Update rain streaks continuously based on rainIntensity
+    if (this.rainIntensity <= 0.005) {
       this.rainLines.visible = false;
     } else {
       this.rainLines.visible = true;
-      const isStorm = this.weatherMode === 'storm';
-      const activeCount = isStorm ? this.rainCount : Math.floor(this.rainCount * 0.55);
-      const speedMult = isStorm ? 1.8 : 1.0;
-      const streakLen = isStorm ? 4.8 : 2.8;
-      const windX = isStorm ? 0.55 : 0.12;
-      const windZ = isStorm ? 0.25 : 0.05;
+      const activeCount = Math.floor(this.rainCount * this.rainIntensity);
+      const speedMult = 0.9 + this.rainIntensity * 0.95;
+      const streakLen = 2.0 + this.rainIntensity * 2.8;
+      const windX = 0.08 + this.stormIntensity * 0.50;
+      const windZ = 0.03 + this.stormIntensity * 0.22;
 
-      this.rainMaterial.opacity = isStorm ? 0.5 : 0.32;
-      this.rainMaterial.color.setHex(this.dayFactor > 0.5 ? 0xd9c2b0 : 0x88d4ff);
+      this.rainMaterial.opacity = Math.min(0.52, this.rainIntensity * 0.52);
+      this.rainMaterial.color.setHex(this.dayFactor > 0.55 ? 0xd9c2b0 : 0x88d4ff);
 
       const halfArea = this.rainArea * 0.5;
       const halfHeight = this.rainHeight * 0.5;
@@ -199,36 +248,46 @@ class WeatherSystem {
 
       posAttr.needsUpdate = true;
     }
+
+    // Refresh HUD text periodically in dynamic modes
+    this.hudUpdateTimer += dt;
+    if (this.hudUpdateTimer >= 0.5) {
+      this.hudUpdateTimer = 0;
+      this.updateHud();
+    }
   }
 
   applyEnvironment(lightningBoost) {
     const t = this.dayFactor;
-    const isDaySky = t > 0.5;
+    // Bell curve peaking at 1.0 around twilight (t = 0.5) to mask sky transition smoothly
+    const twilight = Math.sin(t * Math.PI);
+    const isDaySky = t > 0.52;
 
-    // Sky texture
     if (this.lastSkyIsDay !== isDaySky) {
       this.scene.background = this.assets.getTexture(isDaySky ? this.dayEnv.sky : this.nightEnv.sky);
       this.lastSkyIsDay = isDaySky;
     }
 
-    // Fog color & near/far
+    // Smooth fog color: Night -> Twilight -> Day, plus smooth storm darkening & lightning lift
     this.currentFogColor.copy(this.nightFogColor).lerp(this.dayFogColor, t);
-    if (this.weatherMode === 'storm') {
-      this.currentFogColor.lerp(this.stormFogColor, 0.35);
+    this.currentFogColor.lerp(this.twilightFogColor, twilight * 0.45);
+    if (this.stormIntensity > 0.01) {
+      this.currentFogColor.lerp(this.stormFogColor, 0.38 * this.stormIntensity);
     }
     if (lightningBoost > 0.05) {
-      this.currentFogColor.lerp(new Color(0x99ccff), Math.min(0.45, lightningBoost * 0.08));
+      this.currentFogColor.lerp(this.lightningFogColor, Math.min(0.45, lightningBoost * 0.08));
     }
     if (this.scene.fog) {
       this.scene.fog.color.copy(this.currentFogColor);
       this.scene.fog.near = this.nightEnv.fog.start + (this.dayEnv.fog.start - this.nightEnv.fog.start) * t;
-      const weatherFogFar = this.weatherMode === 'storm' ? 1900 : (this.weatherMode === 'rain' ? 2250 : this.nightEnv.fog.end);
-      this.scene.fog.far = weatherFogFar;
+      // Smoothly tighten visibility as rain/storm intensifies + slight twilight mist
+      const rainFogOffset = this.rainIntensity * 450 + this.stormIntensity * 400 + twilight * 200;
+      this.scene.fog.far = Math.max(1750, this.nightEnv.fog.end - rainFogOffset);
     }
 
-    // Sun & ambient lights
+    // Sun & ambient lights with warm twilight tint
     if (this.sunLight) {
-      this.sunLight.color.copy(this.nightSunColor).lerp(this.daySunColor, t);
+      this.sunLight.color.copy(this.nightSunColor).lerp(this.daySunColor, t).lerp(this.twilightSunColor, twilight * 0.35);
       this.sunLight.intensity = this.nightEnv.sun.intensity + (this.dayEnv.sun.intensity - this.nightEnv.sun.intensity) * t;
       this.sunLight.position.set(
         this.nightEnv.sun.x + (this.dayEnv.sun.x - this.nightEnv.sun.x) * t,
@@ -241,18 +300,18 @@ class WeatherSystem {
       this.ambientLight.intensity = this.nightEnv.ambient.intensity + (this.dayEnv.ambient.intensity - this.nightEnv.ambient.intensity) * t;
     }
 
-    // Bloom strength (strong neon glow at night, subtle haze at day)
+    // Smooth bloom curve
     if (this.bloomPass) {
       const baseBloom = 7.0 * (1 - t) + 0.35 * t;
       this.bloomPass.strength = baseBloom + Math.min(2.0, lightningBoost * 0.25);
     }
 
-    // City lights intensity (fade out during day)
+    // City lights fade smoothly with night
     for (let i = 0; i < this.cityLights.length; i++) {
       this.cityLights[i].light.intensity = 100 * (1 - t);
     }
 
-    // Building windows emissive intensity (fade smoothly between night 1.5 and day 0.05)
+    // Building windows emissive fade smoothly
     const winEmissive = 1.5 * (1 - t) + 0.05 * t;
     if (this.assets && this.assets.materials) {
       if (this.assets.materials['storefronts']) {
@@ -275,10 +334,20 @@ class WeatherSystem {
 
   updateHud() {
     if (this.hudTimeEl) {
-      this.hudTimeEl.textContent = this.timeMode.toUpperCase();
+      if (this.timeMode === 'dynamic') {
+        const phaseLabel = this.dayFactor < 0.28 ? 'NIGHT' : (this.dayFactor > 0.72 ? 'DAY' : 'DUSK');
+        this.hudTimeEl.textContent = `DYNAMIC (${phaseLabel})`;
+      } else {
+        this.hudTimeEl.textContent = this.timeMode.toUpperCase();
+      }
     }
     if (this.hudWeatherEl) {
-      this.hudWeatherEl.textContent = this.weatherMode.toUpperCase();
+      if (this.weatherMode === 'dynamic') {
+        const wLabel = this.stormIntensity > 0.55 ? 'STORM' : (this.rainIntensity > 0.2 ? 'RAIN' : 'CLEAR');
+        this.hudWeatherEl.textContent = `DYNAMIC (${wLabel})`;
+      } else {
+        this.hudWeatherEl.textContent = this.weatherMode.toUpperCase();
+      }
     }
   }
 

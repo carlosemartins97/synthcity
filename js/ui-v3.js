@@ -19,7 +19,7 @@ const controlsText = {
     'use <q,e> or <1,2,3> to set max speed',
     'hold <shift> for turbo boost (nitro)',
     'press <t> for time, <g> for weather',
-    'press <m> for tactical map & waypoints',
+    'press <m> for map, <n> toggle mission/pin',
     'press <j> to start courier shift (ep.01)',
     'press <f> to advance comms, <1/2> reply',
     'use mouse to look/orbit, wheel to zoom',
@@ -129,96 +129,18 @@ window.onload = function() {
     window.userSettings.weatherMode = val;
   });
 
-  // terminal
-
-  setTimeout(function(){
-
-    window.setColor('c1');
-    window.write('synthcity --run', 80, 500, function() {
-      window.newLine();
-      // platform check
-      if (isMobile()) {
-        window.newLine();
-        window.setColor('g1');
-        window.write('>> Error: Mobile devices not supported', 0, 0, null);
-      }
-      else {
-        // logo
-        window.setColor('g1');
-        window.write('                      __  .__           .__  __        ', 0, 0, function() {
-          window.newLine();
-          window.setColor('g1');
-          window.write('  _________.__. _____/  |_|  |__   ____ |__|/  |_ ___.__.', 0, 0, function() {
-            window.newLine();
-            window.setColor('g2');
-            window.write(' /  ___<   |  |/    \\   __\\  |  \\_/ ___\\|  \\   __<   |  |', 0, 0, function() {
-              window.newLine();
-              window.setColor('g3');
-              window.write(' \\___ \\ \\___  |   |  \\  | |   Y  \\  \\___|  ||  |  \\___  |', 0, 0, function() {
-                window.newLine();
-                window.setColor('g4');
-                window.write('/____  >/ ____|___|  /__| |___|  /\\___  >__||__|  / ____|', 0, 0, function() {
-                  window.newLine();
-                  window.setColor('g5');
-                  window.write('     \\/ \\/         \\/          \\/     \\/          \\/     ', 0, 0, function() {
-                    window.newLine();
-                    window.newLine();
-                    window.setColor('g1');
-                    window.write('   an interactive audiovisual experience by jeff beene', 0, 0, function() {
-                      window.newLine();
-                      window.newLine();
-                      // window.write('*********************************************************', 0, 800, function() {
-                      window.write('▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚', 0, 800, function() {
-                        window.newLine();
-                        window.newLine();
-                        window.setColor('c3');
-                        window.write('>> initiating boot sequence...', 0, 500, function() {
-
-                          // show settings
-                          settings.style.display = 'block';
-
-                          // write controls
-                          window.updateControls(controlsText.drive);
-
-                          window.newLine();
-                          window.newLine();
-                          window.setColor('c4');
-                          window.write('build version: '+version, 0, 50, function() {
-                            window.newLine();
-                            window.write('system manufacturer: jeff beene [www.jeff-beene.com]', 0, 50, function() {
-                              window.newLine();
-                              window.write('system boot time: '+bootDate, 0, 50, function() {
-                                window.newLine();
-                                window.write('os name: three.js', 0, 50, function() {
-                                  window.newLine();
-                                  window.write('os version: '+threeVersion, 0, 50, function() {
-                                    window.newLine();
-                                    window.write('audio driver: uppbeat.io', 0, 50, function() {
-                                      window.newLine();
-                                      window.newLine();
-                                      window.setColor('c3');
-                                      window.write('>> loading resources...', 0, 50, function() {
-                                        // load
-                                        window.game.load();
-                                      });
-                                    });
-                                  });
-                                });
-                              });
-                            });
-                          });
-                        });
-                      });
-                    });
-                  });
-                });
-              });
-            });
-          });
-        });
-      }
-    });
-  }, 800);
+  // terminal: start loading immediately (auto-launches into city when ready)
+  if (isMobile()) {
+    window.newLine();
+    window.setColor('g1');
+    window.write('>> Error: Mobile devices not supported', 0, 0, null);
+  } else {
+    settings.style.display = 'block';
+    window.updateControls(controlsText.drive);
+    window.setColor('c3');
+    window.write('>> loading synthcity...', 0, 0, null);
+    window.game.load();
+  }
 
 }
 

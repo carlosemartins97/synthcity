@@ -18,9 +18,10 @@ Guia completo de controles, mecânicas de voo, câmera, turbo, colisões, clima/
 | `Shift` (segurar) | **Turbo (Nitro)** com recarga, FOV dinâmico, rastro neon e som intenso |
 | `Mouse` | 1ª Pessoa: olhar livre pela cabine · 3ª Pessoa: orbitar ao redor do spinner |
 | `Scroll` | Zoom (ajuste de FOV base) |
-| `T` | Alterna horário ao vivo: **Night → Day → Dynamic** |
-| `G` | Alterna clima ao vivo: **Clear → Rain → Storm** |
-| `M` | Abre / fecha o **Mapa Geral Tático** (zoom, pan e waypoints) |
+| `T` | Alterna horário ao vivo: **Dynamic → Night → Day** (transição suave com crepúsculo) |
+| `G` | Alterna clima ao vivo: **Dynamic → Clear → Rain → Storm** (transição contínua) |
+| `M` | Abre / fecha o **Mapa Geral Tático** (zoom, pan, marcar/mover Pin único) |
+| `N` | Alterna a rota ativa do GPS e Autopilot entre **Missão** e **Pin personalizado** |
 | `J` | Inicia o **Modo Entrega — Episódio 01 (Turno da Meia-Noite)** |
 | `F` | Avança / completa a fala atual no rádio (comms) |
 | `1` / `2` | Seleciona resposta quando há escolha de diálogo ativa |
@@ -33,8 +34,12 @@ Guia completo de controles, mecânicas de voo, câmera, turbo, colisões, clima/
 
 ## 2. Mecânicas de Voo
 
-### Autopilot vs. Manual (`X`)
-- **Autopilot (ON):** o veículo voa automaticamente pela cidade. O jogador pode olhar ao redor livremente, acelerar/frear ou acionar o Turbo.
+### Autopilot Guiado por GPS vs. Manual (`X`)
+- **Autopilot (ON):**
+  - Segue a rota GPS A\* ativa usando *Pure Pursuit* sem cortar esquinas (entra no cruzamento antes de girar 90°) + **desvio 3D de obstáculos via raycast BVH** (pontes, vigas, passarelas e fachadas).
+  - **Parada automática na chegada:** assim que alcança qualquer objetivo (coleta, entrega ou pin), o autopilot desliga automaticamente, freia até pairar parado e entrega o controle no **Modo Manual**.
+  - Quando há **Missão ativa + 1 Pin personalizado**, aperte **`N`** (voando ou no mapa `M`) ou clique no marcador no mapa para escolher qual rota o GPS e o Autopilot devem seguir!
+  - Sem missão nem pin, voa em modo cruzeiro livre pela cidade.
 - **Manual (OFF):** controle total em 3D. Ao soltar `W`, `S`, `Space` e `Ctrl`, o carro aplica desaceleração suave (*hover drag*) e **permanece parado pairando no ar**.
 - Ao segurar `W`, a velocidade horizontal é **travada** no limite configurado em `MAX` (ajustável com `Q`/`E` ou `1`/`2`/`3`).
 
@@ -89,7 +94,7 @@ Configurável tanto no terminal inicial (`#settings`) quanto **em tempo real** d
 
 Inspirado em **Cloudpunk**, o modo de entregas traz narrativa pelo rádio com legendas e navegação obrigatória por dentro da cidade:
 
-- **Como iniciar:** pressione **`J`** durante o voo no modo Drive.
+- **Como iniciar:** ao carregar a página, o jogo já entra direto na cidade com o **Contrato 01** ativo (basta 1 clique na tela para assumir o controle e ativar áudio/vozes; **`J`** reinicia o turno após concluir).
 - **Teto Aéreo Urbano (`85m`):** durante os contratos de entrega, a altitude máxima é travada em **85m** (abaixo da altura de todos os prédios e galerias), forçando o jogador a navegar pelos corredores neon das avenidas e fazer curvas reais pelo GPS em vez de voar por cima dos telhados.
 - **Beacon Holográfico com Fade de Proximidade:** visível de longe como um laser vertical fino e suave, o feixe desaparece gradualmente ao se aproximar (evitando ofuscar o carro no bloom noturno) e revela anéis holográficos giratórios + losango central no ponto de coleta/entrega.
 - **GPS Turn-by-Turn:** o algoritmo A\* calcula a rota pelas avenidas (priorizando as *Skyways* a cada 6 blocos), desenha o trajeto brilhante no minimapa circular e no mapa geral, e exibe instruções de curva em tempo real (`SIGA EM FRENTE`, `VIRE À ESQUERDA`, `VIRE À DIREITA`) no painel superior esquerdo.

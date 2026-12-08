@@ -35,17 +35,19 @@ class MapSystem {
     this.playerDir = 0;
 
     // Waypoint system:
-    // - missionWaypoint: protected active courier objective (never overwritten by user clicks)
-    // - customWaypoints: array of user-placed pins added on the full map
+    // - missionWaypoint: protected active courier objective
+    // - customWaypoint: single user-placed custom pin (never overwrites mission)
+    // - navPreference: 'mission' | 'custom' (toggled with N when both exist)
     this.missionWaypoint = null; // { x, z, label, color, cssColor }
-    this.customWaypoints = [];   // [{ id, x, z, label, color, cssColor, beacon }]
-    this.customWpCounter = 0;
+    this.customWaypoint = null;  // { x, z, label, color, cssColor }
+    this.navPreference = 'mission';
     this.onWaypointReached = null;
     this.toastTimer = null;
 
-    // GPS Avenue Route cache (follows missionWaypoint if active, else latest customWaypoint)
-    this.gpsPath = []; // array of { x, z } world intersection coords
-    this.lastRouteKey = '';
+    // Persistent GPS Avenue Route state (NEVER resets mid-block!)
+    this.gpsPath = [];         // array of { x, z } world intersection coords
+    this.routeTargetIdx = 1;   // current target vertex index along gpsPath
+    this.routeGoalKey = '';    // only recompute when goal changes or player leaves the route
 
     // Full map camera (pan & zoom)
     this.mapCenterX = 0;
@@ -75,10 +77,15 @@ class MapSystem {
     this.fullMapWaypointInfoEl = document.getElementById('fullMapWaypointInfo');
     this.mapToastEl = document.getElementById('mapToast');
 
-    // 3D Beacon for active mission waypoint
+    // 3D Beacons: one for active mission, one for single custom pin
     this.missionBeacon = this.createBeacon(0xffaa33);
     this.missionBeacon.group.visible = false;
     this.scene.add(this.missionBeacon.group);
+
+    this.customBeacon = this.createBeacon(0xff00ff);
+    this.customBeacon.group.visible = false;
+    this.scene.add(this.customBeacon.group);
+
     this.beaconPulse = 0;
 
     this.bindFullMapEvents();
@@ -162,9 +169,150 @@ class MapSystem {
   }
 
   getActiveNavTarget() {
+    if (this.missionWaypoint && this.customWaypoint) {
+      return this.navPreference === 'custom' ? this.customWaypoint : this.missionWaypoint;
+    }
     if (this.missionWaypoint) return this.missionWaypoint;
-    if (this.customWaypoints.length > 0) return this.customWaypoints[this.customWaypoints.length - 1];
+    if (this.customWaypoint) return this.customWaypoint;
     return null;
+  }
+
+  toggleActiveRoute() {
+    if (this.missionWaypoint && this.customWaypoint) {
+      this.navPreference = (this.navPreference === 'mission') ? 'custom' : 'mission';
+      this.computeGpsRoute(true);
+      this.updateWaypointLabels();
+      const label = this.navPreference === 'mission'
+        ? `MISSÃO (${this.missionWaypoint.label})`
+        : 'PIN PERSONALIZADO';
+      this.showToast(`>> ROTA ATIVA: ${label} <<`);
+    } else if (this.missionWaypoint) {
+      this.showToast('>> APENAS ROTA DA MISSÃO ATIVA <<');
+    } else if (this.customWaypoint) {
+      this.showToast('>> APENAS PIN PERSONALIZADO ATIVO <<');
+    }
+  }
+
+  // Distance from point (px, pz) to line segment A -> B, plus projection factor t in [0, 1]
+  projectOnSegment(px, pz, ax, az, bx, bz) {
+    const abx = bx - ax;
+    const abz = bz - az;
+    const lenSq = abx * abx + abz * abz;
+    let t = 0;
+    if (lenSq > 0.0001) {
+      t = ((px - ax) * abx + (pz - az) * abz) / lenSq;
+      t = Math.max(0, Math.min(1, t));
+    }
+    const projX = ax + abx * t;
+    const projZ = az + abz * t;
+    return {
+      projX,
+      projZ,
+      t,
+      dist: Math.hypot(px - projX, pz - projZ)
+    };
+  }
+
+  // Check if vertex idx in gpsPath is a 90° turn
+  isRouteCorner(idx) {
+    if (!this.gpsPath || idx <= 0 || idx >= this.gpsPath.length - 1) return false;
+    const p0 = this.gpsPath[idx - 1];
+    const p1 = this.gpsPath[idx];
+    const p2 = this.gpsPath[idx + 1];
+    const v1x = p1.x - p0.x, v1z = p1.z - p0.z;
+    const v2x = p2.x - p1.x, v2z = p2.z - p1.z;
+    return Math.abs(v1x * v2z - v1z * v2x) > 100;
+  }
+
+  // Advance routeTargetIdx ONLY when physically reaching the intersection center (<= 3.0m for 90° corners!)
+  updateRouteProgress() {
+    const navTarget = this.getActiveNavTarget();
+    if (!navTarget) {
+      this.gpsPath = [];
+      this.routeGoalKey = '';
+      return;
+    }
+
+    const goal = this.worldToIntersection(navTarget.x, navTarget.z);
+    const goalKey = `${goal.ix},${goal.iz}`;
+
+    // Recompute if goal changed or path is empty
+    if (goalKey !== this.routeGoalKey || this.gpsPath.length === 0) {
+      this.computeGpsRoute(true);
+      return;
+    }
+
+    // Check if player strayed far off the current segment (e.g. manual flight onto another street)
+    if (this.gpsPath.length >= 2) {
+      const idx = Math.min(Math.max(1, this.routeTargetIdx), this.gpsPath.length - 1);
+      const prevPt = this.gpsPath[idx - 1];
+      const currPt = this.gpsPath[idx];
+      const segProj = this.projectOnSegment(this.playerX, this.playerZ, prevPt.x, prevPt.z, currPt.x, currPt.z);
+      if (segProj.dist > 45) {
+        this.computeGpsRoute(true);
+        return;
+      }
+    }
+
+    // Advance along vertices ONLY when the car arrives at the vertex!
+    while (this.routeTargetIdx < this.gpsPath.length - 1) {
+      const targetPt = this.gpsPath[this.routeTargetIdx];
+      const dist = Math.hypot(targetPt.x - this.playerX, targetPt.z - this.playerZ);
+      const isCorner = this.isRouteCorner(this.routeTargetIdx);
+      // For 90° corners: MUST reach within 3.2m of exact intersection center before switching to perpendicular street!
+      // For straight-through intersections: advance smoothly at 14m.
+      const threshold = isCorner ? 3.2 : 14.0;
+      if (dist <= threshold) {
+        this.routeTargetIdx++;
+      } else {
+        break;
+      }
+    }
+  }
+
+  // Exact centerline & 90°-corner-locked target for GPS Autopilot
+  getAutopilotTargetPoint(px, pz) {
+    const navTarget = this.getActiveNavTarget();
+    if (!navTarget) return null;
+
+    this.updateRouteProgress();
+
+    if (!this.gpsPath || this.gpsPath.length === 0) {
+      return { x: navTarget.x, z: navTarget.z, cornerDist: 999, isCorner: false };
+    }
+    if (this.gpsPath.length === 1) {
+      const d = Math.hypot(this.gpsPath[0].x - px, this.gpsPath[0].z - pz);
+      return { x: this.gpsPath[0].x, z: this.gpsPath[0].z, cornerDist: d, isCorner: false };
+    }
+
+    const idx = Math.min(Math.max(1, this.routeTargetIdx), this.gpsPath.length - 1);
+    const a = this.gpsPath[idx - 1];
+    const b = this.gpsPath[idx];
+    const isCorner = this.isRouteCorner(idx);
+
+    // Distance to the next 90° corner ahead along the current straightaway
+    let cornerDist = 999;
+    for (let c = idx; c < this.gpsPath.length - 1; c++) {
+      if (this.isRouteCorner(c)) {
+        cornerDist = Math.hypot(this.gpsPath[c].x - px, this.gpsPath[c].z - pz);
+        break;
+      }
+    }
+
+    // Project car onto current avenue segment A -> B and aim 24m ahead ALONG the exact centerline (clamped at B!)
+    const proj = this.projectOnSegment(px, pz, a.x, a.z, b.x, b.z);
+    const segLen = Math.hypot(b.x - a.x, b.z - a.z);
+    if (segLen > 0.001) {
+      const stepT = Math.min(1.0, proj.t + 24.0 / segLen);
+      return {
+        x: a.x + (b.x - a.x) * stepT,
+        z: a.z + (b.z - a.z) * stepT,
+        cornerDist,
+        isCorner
+      };
+    }
+
+    return { x: b.x, z: b.z, cornerDist, isCorner };
   }
 
   // Classify a procedural city block deterministically using the exact same Perlin noise as GeneratorItem_CityBlock
@@ -293,80 +441,51 @@ class MapSystem {
   setMissionWaypoint(x, z, label = 'MISSION', colorHex = 0xffaa33) {
     const cssColor = '#' + colorHex.toString(16).padStart(6, '0');
     this.missionWaypoint = { x, z, label, color: colorHex, cssColor };
+    this.navPreference = 'mission';
     this.missionBeacon.group.position.set(x, 0, z);
     this.missionBeacon.group.visible = true;
     this.missionBeacon.outerMat.color.setHex(colorHex);
     this.missionBeacon.ringMat.color.setHex(colorHex);
     this.missionBeacon.diamondMat.color.setHex(colorHex);
-    this.lastRouteKey = '';
-    this.computeGpsRoute();
+    this.computeGpsRoute(true);
     this.updateWaypointLabels();
   }
 
   clearMissionWaypoint() {
     this.missionWaypoint = null;
     this.missionBeacon.group.visible = false;
-    this.lastRouteKey = '';
-    this.computeGpsRoute();
+    this.computeGpsRoute(true);
     this.updateWaypointLabels();
   }
 
-  addCustomWaypoint(x, z, label = null, colorHex = 0xff00ff) {
-    this.customWpCounter++;
+  // Single custom pin: placing a new pin moves/replaces only the custom pin (never touches the mission)
+  setCustomWaypoint(x, z, label = 'PIN', colorHex = 0xff00ff) {
     const cssColor = '#' + colorHex.toString(16).padStart(6, '0');
-    const beacon = this.createBeacon(colorHex);
-    beacon.group.position.set(x, 0, z);
-    this.scene.add(beacon.group);
-
-    const wp = {
-      id: this.customWpCounter,
-      x,
-      z,
-      label: label || `PIN #${this.customWpCounter}`,
-      color: colorHex,
-      cssColor,
-      beacon
-    };
-    this.customWaypoints.push(wp);
-    this.lastRouteKey = '';
-    this.computeGpsRoute();
-    this.updateWaypointLabels();
-  }
-
-  removeCustomWaypoint(id) {
-    const idx = this.customWaypoints.findIndex(w => w.id === id);
-    if (idx === -1) return;
-    const wp = this.customWaypoints[idx];
-    if (wp.beacon && wp.beacon.group) {
-      this.scene.remove(wp.beacon.group);
+    this.customWaypoint = { x, z, label, color: colorHex, cssColor };
+    this.customBeacon.group.position.set(x, 0, z);
+    this.customBeacon.group.visible = true;
+    this.customBeacon.outerMat.color.setHex(colorHex);
+    this.customBeacon.ringMat.color.setHex(colorHex);
+    this.customBeacon.diamondMat.color.setHex(colorHex);
+    if (!this.missionWaypoint) {
+      this.navPreference = 'custom';
     }
-    this.customWaypoints.splice(idx, 1);
-    this.lastRouteKey = '';
-    this.computeGpsRoute();
+    this.computeGpsRoute(true);
     this.updateWaypointLabels();
   }
 
-  // Clears ONLY user-placed custom pins (never removes the active mission!)
-  clearCustomWaypoints() {
-    for (let i = 0; i < this.customWaypoints.length; i++) {
-      const wp = this.customWaypoints[i];
-      if (wp.beacon && wp.beacon.group) {
-        this.scene.remove(wp.beacon.group);
-      }
+  clearCustomWaypoint() {
+    this.customWaypoint = null;
+    this.customBeacon.group.visible = false;
+    if (this.missionWaypoint) {
+      this.navPreference = 'mission';
     }
-    this.customWaypoints = [];
-    this.lastRouteKey = '';
-    this.computeGpsRoute();
+    this.computeGpsRoute(true);
     this.updateWaypointLabels();
-  }
-
-  // Backwards-compatible alias for user clicks
-  setWaypoint(x, z, label = null, colorHex = 0xff00ff) {
-    this.addCustomWaypoint(x, z, label, colorHex);
   }
 
   clearWaypoint() {
-    this.clearCustomWaypoints();
+    this.clearCustomWaypoint();
   }
 
   // Snap world coordinate to nearest road intersection index (avenue centers are at i * cellSize - roadWidth / 2)
@@ -386,46 +505,107 @@ class MapSystem {
     };
   }
 
-  // Lightweight A* on the infinite avenue grid (prefers Skyways every 6 blocks & straight corridors)
-  computeGpsRoute() {
+  // Check if an avenue intersection (ix, iz) is swallowed inside a 380m Megabuilding footprint
+  isIntersectionBlockedByMega(ix, iz) {
+    const mgx = Math.round(ix / 6) * 6;
+    const mgz = Math.round(iz / 6) * 6;
+    if (this.getCellInfo(mgx, mgz).type !== 'mega') return false;
+
+    const pt = this.intersectionToWorld(ix, iz);
+    const megaCenterX = mgx * this.cellSize + this.cityBlockSize * 0.5;
+    const megaCenterZ = mgz * this.cellSize + this.cityBlockSize * 0.5;
+    return Math.abs(pt.x - megaCenterX) < 215 && Math.abs(pt.z - megaCenterZ) < 215;
+  }
+
+  // Find the two avenue intersections (nodeA, nodeB) bounding the exact road block the player is currently in
+  getCurrentRoadSegmentNodes(px, pz) {
+    const halfRoad = this.roadWidth * 0.5;
+    const nearestIx = Math.round((px + halfRoad) / this.cellSize);
+    const nearestIz = Math.round((pz + halfRoad) / this.cellSize);
+    const distToNSRoad = Math.abs(px - (nearestIx * this.cellSize - halfRoad));
+    const distToEWRoad = Math.abs(pz - (nearestIz * this.cellSize - halfRoad));
+
+    if (distToNSRoad <= distToEWRoad) {
+      // Player is on North-South avenue `nearestIx`
+      const izLow = Math.floor((pz + halfRoad) / this.cellSize);
+      return {
+        nodeA: { ix: nearestIx, iz: izLow },
+        nodeB: { ix: nearestIx, iz: izLow + 1 }
+      };
+    } else {
+      // Player is on East-West avenue `nearestIz`
+      const ixLow = Math.floor((px + halfRoad) / this.cellSize);
+      return {
+        nodeA: { ix: ixLow, iz: nearestIz },
+        nodeB: { ix: ixLow + 1, iz: nearestIz }
+      };
+    }
+  }
+
+  // Persistent A* on the avenue grid: starts from the exact road block containing the player,
+  // preserves incoming segment so upcoming corners are NEVER deleted mid-block, and avoids Megabuildings!
+  computeGpsRoute(force = false) {
     const navTarget = this.getActiveNavTarget();
     if (!navTarget) {
       this.gpsPath = [];
+      this.routeGoalKey = '';
       return;
     }
 
-    const start = this.worldToIntersection(this.playerX, this.playerZ);
     const goal = this.worldToIntersection(navTarget.x, navTarget.z);
-    const routeKey = `${start.ix},${start.iz}->${goal.ix},${goal.iz}`;
-    if (routeKey === this.lastRouteKey && this.gpsPath.length > 0) return;
-    this.lastRouteKey = routeKey;
+    const goalKey = `${goal.ix},${goal.iz}`;
+    if (!force && goalKey === this.routeGoalKey && this.gpsPath.length > 0) return;
+    this.routeGoalKey = goalKey;
 
-    const manhattan = Math.abs(goal.ix - start.ix) + Math.abs(goal.iz - start.iz);
-    if (manhattan === 0) {
-      this.gpsPath = [{ x: navTarget.x, z: navTarget.z }];
-      return;
-    }
-
-    // For very distant custom waypoints (> 48 blocks), build a fast L-route along avenues
-    if (manhattan > 48) {
-      const corner = this.intersectionToWorld(goal.ix, start.iz);
-      const startW = this.intersectionToWorld(start.ix, start.iz);
-      const goalW = this.intersectionToWorld(goal.ix, goal.iz);
-      this.gpsPath = [startW, corner, goalW, { x: navTarget.x, z: navTarget.z }];
-      return;
-    }
-
-    const minX = Math.min(start.ix, goal.ix) - 4;
-    const maxX = Math.max(start.ix, goal.ix) + 4;
-    const minZ = Math.min(start.iz, goal.iz) - 4;
-    const maxZ = Math.max(start.iz, goal.iz) + 4;
+    const { nodeA, nodeB } = this.getCurrentRoadSegmentNodes(this.playerX, this.playerZ);
+    const wA = this.intersectionToWorld(nodeA.ix, nodeA.iz);
+    const wB = this.intersectionToWorld(nodeB.ix, nodeB.iz);
 
     const encode = (ix, iz) => ix + ',' + iz;
-    const startKey = encode(start.ix, start.iz);
-    const goalKey = encode(goal.ix, goal.iz);
+    const keyA = encode(nodeA.ix, nodeA.iz);
+    const keyB = encode(nodeB.ix, nodeB.iz);
+    const goalIdxKey = encode(goal.ix, goal.iz);
 
-    const open = [{ ix: start.ix, iz: start.iz, key: startKey, f: manhattan, dir: -1 }];
-    const gScore = new Map([[startKey, 0]]);
+    // Trivial case: goal is already one of the current road block endpoints
+    if (goalIdxKey === keyA) {
+      this.gpsPath = [wB, wA];
+      this.routeTargetIdx = 1;
+      return;
+    }
+    if (goalIdxKey === keyB) {
+      this.gpsPath = [wA, wB];
+      this.routeTargetIdx = 1;
+      return;
+    }
+
+    const manhattan = Math.abs(goal.ix - nodeA.ix) + Math.abs(goal.iz - nodeA.iz);
+    if (manhattan > 56) {
+      const corner = this.intersectionToWorld(goal.ix, nodeB.iz);
+      const goalW = this.intersectionToWorld(goal.ix, goal.iz);
+      this.gpsPath = [wA, wB, corner, goalW];
+      this.routeTargetIdx = 1;
+      return;
+    }
+
+    const minX = Math.min(nodeA.ix, nodeB.ix, goal.ix) - 5;
+    const maxX = Math.max(nodeA.ix, nodeB.ix, goal.ix) + 5;
+    const minZ = Math.min(nodeA.iz, nodeB.iz, goal.iz) - 5;
+    const maxZ = Math.max(nodeA.iz, nodeB.iz, goal.iz) + 5;
+
+    const gA = Math.hypot(this.playerX - wA.x, this.playerZ - wA.z) / this.cellSize;
+    const gB = Math.hypot(this.playerX - wB.x, this.playerZ - wB.z) / this.cellSize;
+    const hA = Math.abs(goal.ix - nodeA.ix) + Math.abs(goal.iz - nodeA.iz);
+    const hB = Math.abs(goal.ix - nodeB.ix) + Math.abs(goal.iz - nodeB.iz);
+
+    // Initial travel direction along the current block so A* counts a 90° turn at nodeA/nodeB properly
+    const dirA = (nodeA.ix < nodeB.ix) ? 1 : (nodeA.ix > nodeB.ix ? 0 : (nodeA.iz < nodeB.iz ? 3 : 2));
+    const dirB = (nodeB.ix > nodeA.ix) ? 0 : (nodeB.ix < nodeA.ix ? 1 : (nodeB.iz > nodeA.iz ? 2 : 3));
+
+    const open = [
+      { ix: nodeA.ix, iz: nodeA.iz, key: keyA, f: gA + hA, dir: dirA, root: 'A' },
+      { ix: nodeB.ix, iz: nodeB.iz, key: keyB, f: gB + hB, dir: dirB, root: 'B' }
+    ];
+    const gScore = new Map([[keyA, gA], [keyB, gB]]);
     const cameFrom = new Map();
     const closed = new Set();
 
@@ -439,16 +619,15 @@ class MapSystem {
     let found = false;
     let expansions = 0;
 
-    while (open.length > 0 && expansions < 2200) {
+    while (open.length > 0 && expansions < 2600) {
       expansions++;
-      // pop lowest f
       let bestIdx = 0;
       for (let i = 1; i < open.length; i++) {
         if (open[i].f < open[bestIdx].f) bestIdx = i;
       }
       const curr = open.splice(bestIdx, 1)[0];
 
-      if (curr.key === goalKey) {
+      if (curr.key === goalIdxKey) {
         found = true;
         break;
       }
@@ -465,47 +644,52 @@ class MapSystem {
         const nKey = encode(nx, nz);
         if (closed.has(nKey)) continue;
 
-        // Skyways (every 6th avenue) have slightly lower travel cost
-        const onSkyway = (dirs[d].dx !== 0 && nz % 6 === 0) || (dirs[d].dz !== 0 && nx % 6 === 0);
-        const turnPenalty = (curr.dir !== -1 && curr.dir !== dirs[d].id) ? 0.12 : 0;
-        const stepCost = (onSkyway ? 0.85 : 1.0) + turnPenalty;
-        const tentativeG = currG + stepCost;
+        // Avoid routing through 380m Megabuildings (unless goal itself was placed there)
+        if (nKey !== goalIdxKey && this.isIntersectionBlockedByMega(nx, nz)) continue;
+
+        // Slight penalty for turns so routes have clean long straightaways and crisp 90° corners
+        const turnPenalty = (curr.dir !== -1 && curr.dir !== dirs[d].id) ? 0.18 : 0;
+        const tentativeG = currG + 1.0 + turnPenalty;
 
         if (!gScore.has(nKey) || tentativeG < gScore.get(nKey)) {
           gScore.set(nKey, tentativeG);
           cameFrom.set(nKey, { ix: curr.ix, iz: curr.iz, key: curr.key });
-          const h = (Math.abs(goal.ix - nx) + Math.abs(goal.iz - nz)) * 0.85;
+          const h = Math.abs(goal.ix - nx) + Math.abs(goal.iz - nz);
           open.push({ ix: nx, iz: nz, key: nKey, f: tentativeG + h, dir: dirs[d].id });
         }
       }
     }
 
     if (!found) {
-      const corner = this.intersectionToWorld(goal.ix, start.iz);
-      this.gpsPath = [this.intersectionToWorld(start.ix, start.iz), corner, { x: navTarget.x, z: navTarget.z }];
+      const corner = this.intersectionToWorld(goal.ix, nodeB.iz);
+      this.gpsPath = [wA, wB, corner, { x: navTarget.x, z: navTarget.z }];
+      this.routeTargetIdx = 1;
       return;
     }
 
-    // Reconstruct path
+    // Reconstruct path back to whichever root (keyA or keyB) won
     const rev = [];
-    let k = goalKey;
+    let k = goalIdxKey;
     let node = { ix: goal.ix, iz: goal.iz };
-    while (k && k !== startKey) {
+    while (k && k !== keyA && k !== keyB) {
       rev.push(this.intersectionToWorld(node.ix, node.iz));
       const prev = cameFrom.get(k);
       if (!prev) break;
       node = prev;
       k = prev.key;
     }
-    rev.push(this.intersectionToWorld(start.ix, start.iz));
+
+    if (k === keyA) {
+      rev.push(wA);
+      rev.push(wB); // wB is behind, wA is ahead: segment 0 is wB -> wA!
+    } else {
+      rev.push(wB);
+      rev.push(wA); // wA is behind, wB is ahead: segment 0 is wA -> wB!
+    }
     rev.reverse();
 
-    // Ensure final exact waypoint coordinate is at the end
-    const last = rev[rev.length - 1];
-    if (Math.hypot(last.x - navTarget.x, last.z - navTarget.z) > 10) {
-      rev.push({ x: navTarget.x, z: navTarget.z });
-    }
     this.gpsPath = rev;
+    this.routeTargetIdx = 1;
   }
 
   // Turn-by-turn GPS guidance for the Mission HUD
@@ -518,13 +702,8 @@ class MapSystem {
       return { action: 'ARRIVING', dist: totalDist };
     }
 
-    // Find next meaningful target point ahead of player
-    let targetIdx = 1;
-    while (targetIdx < this.gpsPath.length - 1) {
-      const p = this.gpsPath[targetIdx];
-      if (Math.hypot(p.x - this.playerX, p.z - this.playerZ) > 55) break;
-      targetIdx++;
-    }
+    // Start from current active route vertex ahead of player (never look behind!)
+    let targetIdx = Math.min(Math.max(1, this.routeTargetIdx), this.gpsPath.length - 1);
 
     const nextPt = this.gpsPath[targetIdx];
     const distToNext = Math.round(Math.hypot(nextPt.x - this.playerX, nextPt.z - this.playerZ));
@@ -576,14 +755,20 @@ class MapSystem {
       const parts = [];
       if (this.missionWaypoint) {
         const md = Math.round(Math.hypot(this.missionWaypoint.x - this.playerX, this.missionWaypoint.z - this.playerZ));
-        parts.push(`MISSÃO: ${md}M`);
+        const star = this.navPreference === 'mission' ? ' ★' : '';
+        parts.push(`MISSÃO${star}: ${md}M`);
       }
-      if (this.customWaypoints.length > 0) {
-        parts.push(`PINS: ${this.customWaypoints.length}`);
+      if (this.customWaypoint) {
+        const cd = Math.round(Math.hypot(this.customWaypoint.x - this.playerX, this.customWaypoint.z - this.playerZ));
+        const star = (this.navPreference === 'custom' || !this.missionWaypoint) ? ' ★' : '';
+        parts.push(`PIN${star}: ${cd}M`);
       }
+      const hint = (this.missionWaypoint && this.customWaypoint)
+        ? ' · [N] TROCAR ROTA ATIVA'
+        : ' · CLIQUE NO MAPA P/ MARCAR PIN';
       this.fullMapWaypointInfoEl.textContent = parts.length > 0
-        ? parts.join(' · ') + ' · CLICK TO ADD PIN'
-        : 'CLICK MAP TO ADD WAYPOINT · DRAG PAN · SCROLL ZOOM';
+        ? parts.join(' | ') + hint
+        : 'CLIQUE NO MAPA P/ MARCAR PIN · ARRASTE PAN · SCROLL ZOOM';
     }
   }
 
@@ -680,16 +865,48 @@ class MapSystem {
       if (!this.isOpen || !this.isDragging) return;
       this.isDragging = false;
 
-      // Treat clean click (no drag) as adding a custom pin (never replaces active mission!)
+      // Clean click: select Mission or Custom Pin if clicked nearby, otherwise place/move the single Custom Pin
       if (!this.dragMoved && e.target === this.fullMapCanvas) {
         const rect = this.fullMapCanvas.getBoundingClientRect();
         const mx = e.clientX - rect.left;
         const my = e.clientY - rect.top;
         const cx = this.fullMapCanvas.width * 0.5;
         const cy = this.fullMapCanvas.height * 0.5;
+
+        // Check if user clicked on the Mission marker to focus its route
+        if (this.missionWaypoint) {
+          const mpx = cx - (this.missionWaypoint.x - this.mapCenterX) * this.mapScale;
+          const mpy = cy - (this.missionWaypoint.z - this.mapCenterZ) * this.mapScale;
+          if (Math.hypot(mx - mpx, my - mpy) <= 20) {
+            this.navPreference = 'mission';
+            this.computeGpsRoute(true);
+            this.updateWaypointLabels();
+            this.renderFullMap();
+            return;
+          }
+        }
+
+        // Check if user clicked on the existing Custom Pin to focus its route
+        if (this.customWaypoint) {
+          const cpx = cx - (this.customWaypoint.x - this.mapCenterX) * this.mapScale;
+          const cpy = cy - (this.customWaypoint.z - this.mapCenterZ) * this.mapScale;
+          if (Math.hypot(mx - cpx, my - cpy) <= 20) {
+            this.navPreference = 'custom';
+            this.computeGpsRoute(true);
+            this.updateWaypointLabels();
+            this.renderFullMap();
+            return;
+          }
+        }
+
+        // Otherwise place/move the single Custom Pin (snapped cleanly to nearest avenue intersection for clean GPS!)
         const wx = this.mapCenterX - (mx - cx) / this.mapScale;
         const wz = this.mapCenterZ - (my - cy) / this.mapScale;
-        this.addCustomWaypoint(wx, wz, null, 0xff00ff);
+        const snapped = this.intersectionToWorld(
+          this.worldToIntersection(wx, wz).ix,
+          this.worldToIntersection(wx, wz).iz
+        );
+        this.setCustomWaypoint(snapped.x, snapped.z, 'PIN', 0xff00ff);
         this.renderFullMap();
       }
     });
@@ -736,7 +953,7 @@ class MapSystem {
     this.beaconPulse += dt * 2.4;
 
     if (this.getActiveNavTarget()) {
-      this.computeGpsRoute();
+      this.updateRouteProgress();
     }
 
     // Animate & check active mission beacon
@@ -747,13 +964,15 @@ class MapSystem {
       }
     }
 
-    // Animate & check custom user-placed beacons
-    for (let i = this.customWaypoints.length - 1; i >= 0; i--) {
-      const wp = this.customWaypoints[i];
-      const dist = this.animateBeacon(wp.beacon, wp.x, wp.z, dt);
+    // Animate & check single custom pin beacon
+    if (this.customWaypoint && this.customBeacon.group.visible) {
+      const dist = this.animateBeacon(this.customBeacon, this.customWaypoint.x, this.customWaypoint.z, dt);
       if (dist < 42) {
-        this.removeCustomWaypoint(wp.id);
-        this.showToast(`>> ${wp.label} REACHED <<`);
+        this.clearCustomWaypoint();
+        this.showToast('>> PIN ALCANÇADO — MODO MANUAL <<');
+        if (window.game && window.game.player && typeof window.game.player.disengageAutopilotAndHover === 'function') {
+          window.game.player.disengageAutopilotAndHover();
+        }
         if (window.game && window.game.player && window.game.player.soundChimeUp) {
           const s = window.game.player.soundChimeUp;
           if (s.isPlaying) s.stop();
@@ -850,7 +1069,7 @@ class MapSystem {
       }
     }
 
-    // 3. Draw GPS avenue route polyline for primary nav target
+    // 3. Draw remaining GPS avenue route polyline ahead of the player
     const navTarget = this.getActiveNavTarget();
     if (navTarget && this.gpsPath.length > 0) {
       ctx.save();
@@ -862,7 +1081,8 @@ class MapSystem {
       ctx.shadowBlur = 6;
       ctx.beginPath();
       ctx.moveTo(0, 0);
-      for (let i = 0; i < this.gpsPath.length; i++) {
+      const startDrawIdx = Math.min(Math.max(1, this.routeTargetIdx), this.gpsPath.length - 1);
+      for (let i = startDrawIdx; i < this.gpsPath.length; i++) {
         const pt = this.gpsPath[i];
         ctx.lineTo(-(pt.x - this.playerX) * scale, -(pt.z - this.playerZ) * scale);
       }
@@ -896,11 +1116,11 @@ class MapSystem {
       }
     };
 
-    for (let i = 0; i < this.customWaypoints.length; i++) {
-      drawPinOnRadar(this.customWaypoints[i], false);
+    if (this.customWaypoint) {
+      drawPinOnRadar(this.customWaypoint, navTarget === this.customWaypoint);
     }
     if (this.missionWaypoint) {
-      drawPinOnRadar(this.missionWaypoint, true);
+      drawPinOnRadar(this.missionWaypoint, navTarget === this.missionWaypoint);
     }
 
     ctx.restore(); // end world rotation
@@ -1067,7 +1287,8 @@ class MapSystem {
       ctx.beginPath();
       ctx.moveTo(px, py);
       if (this.gpsPath.length > 0) {
-        for (let i = 0; i < this.gpsPath.length; i++) {
+        const startDrawIdx = Math.min(Math.max(1, this.routeTargetIdx), this.gpsPath.length - 1);
+        for (let i = startDrawIdx; i < this.gpsPath.length; i++) {
           const pt = this.gpsPath[i];
           ctx.lineTo(cx - (pt.x - this.mapCenterX) * scale, cy - (pt.z - this.mapCenterZ) * scale);
         }
@@ -1083,11 +1304,21 @@ class MapSystem {
       const wpx = cx - (wp.x - this.mapCenterX) * scale;
       const wpy = cy - (wp.z - this.mapCenterZ) * scale;
       const wpColor = wp.cssColor || '#ff00ff';
+      const isActiveTarget = (navTarget === wp);
+
+      if (isActiveTarget && this.missionWaypoint && this.customWaypoint) {
+        // Highlight whichever route (Mission or Custom Pin) is currently active for GPS/Autopilot
+        ctx.beginPath();
+        ctx.arc(wpx, wpy, 14, 0, Math.PI * 2);
+        ctx.strokeStyle = '#00fff7';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      }
 
       ctx.beginPath();
       ctx.arc(wpx, wpy, isMission ? 10 : 7.5, 0, Math.PI * 2);
       ctx.strokeStyle = wpColor;
-      ctx.lineWidth = isMission ? 2.2 : 1.6;
+      ctx.lineWidth = (isMission || isActiveTarget) ? 2.2 : 1.5;
       ctx.stroke();
 
       ctx.beginPath();
@@ -1096,14 +1327,15 @@ class MapSystem {
       ctx.fill();
 
       const dist = Math.round(Math.hypot(wp.x - this.playerX, wp.z - this.playerZ));
+      const tag = (isActiveTarget && this.missionWaypoint && this.customWaypoint) ? ' ★' : '';
       ctx.fillStyle = wpColor;
-      ctx.font = (isMission ? 'bold 12px' : '11px') + ' "Share Tech Mono", monospace';
+      ctx.font = ((isMission || isActiveTarget) ? 'bold 12px' : '11px') + ' "Share Tech Mono", monospace';
       ctx.textAlign = 'left';
-      ctx.fillText(`${wp.label} (${dist}M)`, wpx + 13, wpy + 4);
+      ctx.fillText(`${wp.label}${tag} (${dist}M)`, wpx + 14, wpy + 4);
     };
 
-    for (let i = 0; i < this.customWaypoints.length; i++) {
-      drawFullMapMarker(this.customWaypoints[i], false);
+    if (this.customWaypoint) {
+      drawFullMapMarker(this.customWaypoint, false);
     }
     if (this.missionWaypoint) {
       drawFullMapMarker(this.missionWaypoint, true);

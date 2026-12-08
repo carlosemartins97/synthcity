@@ -107,22 +107,26 @@
               <div style="margin-bottom: 5px;">
                 <span>Time:</span>
                 <label class="formCheckContainer">
-                  <input type="radio" checked="checked" name="settingsTimeMode" value="night">
+                  <input type="radio" checked="checked" name="settingsTimeMode" value="dynamic">
+                  <span class="checkmark">[Dynamic]</span>
+                </label>
+                <label class="formCheckContainer">
+                  <input type="radio" name="settingsTimeMode" value="night">
                   <span class="checkmark">[Night]</span>
                 </label>
                 <label class="formCheckContainer">
                   <input type="radio" name="settingsTimeMode" value="day">
                   <span class="checkmark">[Day]</span>
                 </label>
-                <label class="formCheckContainer">
-                  <input type="radio" name="settingsTimeMode" value="dynamic">
-                  <span class="checkmark">[Dynamic]</span>
-                </label>
               </div>
               <div style="margin-bottom: 5px;">
                 <span>Weather:</span>
                 <label class="formCheckContainer">
-                  <input type="radio" checked="checked" name="settingsWeatherMode" value="clear">
+                  <input type="radio" checked="checked" name="settingsWeatherMode" value="dynamic">
+                  <span class="checkmark">[Dynamic]</span>
+                </label>
+                <label class="formCheckContainer">
+                  <input type="radio" name="settingsWeatherMode" value="clear">
                   <span class="checkmark">[Clear]</span>
                 </label>
                 <label class="formCheckContainer">
@@ -154,6 +158,8 @@
     <div id="turboOverlay"></div>
 
     <div id="mapToast"></div>
+
+    <div id="clickToEngage" style="display:none;">[ CLIQUE NA TELA PARA PILOTAR E ATIVAR ÁUDIO ]</div>
 
     <div id="missionHud" style="display:none;">
       <div class="mission-header">
@@ -203,7 +209,7 @@
           <div>&gt; SYNTHCITY TACTICAL MAP <span id="fullMapCoords" class="c4"></span></div>
           <div class="map-actions">
             <button id="mapCenterBtn" class="map-btn">[CENTER]</button>
-            <button id="mapClearWpBtn" class="map-btn">[CLEAR PINS]</button>
+            <button id="mapClearWpBtn" class="map-btn">[CLEAR PIN]</button>
             <button id="mapCloseBtn" class="map-btn map-btn-primary">[RESUME (M)]</button>
           </div>
         </div>
@@ -252,7 +258,7 @@
     <script src="js/ui-v3.js"></script>
     <script src="js/alea.js"></script>
 		<script src="js/proc-noise.js"></script>
-    <script src="dist/main.904da33c2b4c49101ef0.js" async></script>
+    <script src="dist/main.7dc898cfc45fdd796478.js" async></script>
 
   </body>
 </html>

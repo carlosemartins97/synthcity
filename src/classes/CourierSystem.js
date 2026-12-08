@@ -20,6 +20,7 @@ class CourierSystem {
 
     this.enRouteTriggered = false;
     this.dropoffStartDist = 0;
+    this.pendingIntroLines = null;
 
     // Airspace ceiling during courier shift (85m keeps player deep inside neon canyons between all buildings)
     this.courierMaxAltitude = 85;
@@ -62,8 +63,11 @@ class CourierSystem {
     return this.state === 'pickup' || this.state === 'dropoff' || this.state === 'ending';
   }
 
-  startEpisode() {
+  startEpisode(options = {}) {
     if (this.isActive()) return;
+
+    const keepAutopilot = !!options.keepAutopilot;
+    const deferIntro = !!options.deferIntro;
 
     this.story = getStoryLocale(this.locale);
     this.contractIndex = 0;
@@ -71,18 +75,30 @@ class CourierSystem {
     this.completedCount = 0;
     this.ending = null;
 
-    // Engage airspace ceiling & switch to manual flight if on autopilot so player steers through avenues
+    // Engage airspace ceiling (85m) so player flies inside the neon street canyons
     if (this.player) {
       this.player.maxAltitude = this.courierMaxAltitude;
       this.player.autoaltitude = false;
-      if (this.player.autopilot) {
+      // Start smoothly inside the canyon on auto-launch
+      if (this.player.body.position.y > this.courierMaxAltitude) {
+        this.player.body.position.y = 62;
+      }
+      if (!keepAutopilot && this.player.autopilot) {
         this.player.autopilot = false;
         this.player.car_dir_to = this.player.car_dir;
         this.player.car_pitch_to = 0;
       }
     }
 
-    this.startContract(0);
+    this.startContract(0, deferIntro);
+  }
+
+  flushPendingIntro() {
+    if (this.pendingIntroLines && this.dialogue) {
+      const lines = this.pendingIntroLines;
+      this.pendingIntroLines = null;
+      this.dialogue.enqueue(lines);
+    }
   }
 
   // Pick a guaranteed road-intersection coordinate at ~targetDist requiring real avenue turns
@@ -96,14 +112,23 @@ class CourierSystem {
     const dxBlocks = minAxis + Math.floor(Math.random() * (maxAxis - minAxis + 1));
     const dzBlocks = Math.max(3, totalBlocks - dxBlocks);
 
-    // Bias slightly away from pure straight-ahead direction for more dynamic routing
+    // Bias slightly away from pure straight-ahead direction and guarantee destination is NOT inside a Megabuilding
     const signX = Math.random() < 0.5 ? 1 : -1;
     const signZ = Math.random() < 0.5 ? 1 : -1;
 
-    return this.mapSystem.intersectionToWorld(start.ix + dxBlocks * signX, start.iz + dzBlocks * signZ);
+    let goalIx = start.ix + dxBlocks * signX;
+    let goalIz = start.iz + dzBlocks * signZ;
+    let guard = 0;
+    while (this.mapSystem.isIntersectionBlockedByMega(goalIx, goalIz) && guard < 6) {
+      goalIx += signX;
+      goalIz += signZ;
+      guard++;
+    }
+
+    return this.mapSystem.intersectionToWorld(goalIx, goalIz);
   }
 
-  startContract(index) {
+  startContract(index, deferIntro = false) {
     const contract = this.story.contracts[index];
     if (!contract) {
       this.finishEpisode();
@@ -114,10 +139,9 @@ class CourierSystem {
     this.state = 'pickup';
     this.enRouteTriggered = false;
 
-    // Apply atmospheric weather transition for the contract if defined
+    // Smoothly nudge atmospheric weather for the contract (no hard jumps)
     if (contract.weather && this.weather) {
-      this.weather.weatherMode = contract.weather;
-      this.weather.updateHud();
+      this.weather.nudgeWeather(contract.weather);
     }
 
     // Place Pickup beacon (Amber) on a clear avenue intersection
@@ -128,9 +152,13 @@ class CourierSystem {
     this.mapSystem.showToast(contract.title);
     this.playChime(true);
 
-    // Trigger intro comms
+    // Trigger intro comms (or defer until first user click unlocks Web Audio)
     if (this.dialogue && contract.intro) {
-      this.dialogue.enqueue(contract.intro);
+      if (deferIntro) {
+        this.pendingIntroLines = contract.intro;
+      } else {
+        this.dialogue.enqueue(contract.intro);
+      }
     }
 
     this.updateHud();
@@ -139,6 +167,11 @@ class CourierSystem {
   onMissionPointReached() {
     const contract = this.story.contracts[this.contractIndex];
     if (!contract) return;
+
+    // Stop autopilot and hand control back to player in Manual hover mode on every objective arrival
+    if (this.player && typeof this.player.disengageAutopilotAndHover === 'function') {
+      this.player.disengageAutopilotAndHover();
+    }
 
     this.playChime(true);
 

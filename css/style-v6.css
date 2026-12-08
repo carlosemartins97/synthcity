@@ -396,6 +396,30 @@ body {
   transform: translateX(-50%) translateY(0);
 }
 
+#clickToEngage {
+  z-index: 460;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+  padding: 14px 26px;
+  background: rgba(12, 0, 28, 0.84);
+  border: 1px solid #00fff7;
+  box-shadow: 0 0 24px rgba(0, 255, 247, 0.5), inset 0 0 12px rgba(255, 0, 255, 0.25);
+  color: #00fff7;
+  font-size: 1.05rem;
+  letter-spacing: 0.08em;
+  text-align: center;
+  backdrop-filter: blur(6px);
+}
+
+#clickToEngage:hover {
+  border-color: #ff00ff;
+  color: #ffffff;
+  box-shadow: 0 0 30px rgba(255, 0, 255, 0.65);
+}
+
 /* courier mission & GPS HUD (top-left) */
 
 #missionHud {

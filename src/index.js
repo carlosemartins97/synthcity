@@ -69,6 +69,24 @@ class Game {
     this.enterBtn = document.getElementById( 'enterBtn' );
     this.canvas = document.getElementById('canvas');
     this.hud = document.getElementById('hud');
+    this.clickToEngage = document.getElementById('clickToEngage');
+
+    // Click anywhere on canvas (or the prompt) to lock controls & start audio without needing Launch button
+    const engageHandler = () => {
+      if (!this.initialized) return;
+      if (!this.blocker.classList.contains('hide')) return;
+      if (this.mapSystem && this.mapSystem.isOpen) return;
+      this.initAudio();
+      if (this.courier) this.courier.flushPendingIntro();
+      if (this.clickToEngage) this.clickToEngage.style.display = 'none';
+      if (!this.controls.isLocked) {
+        this.controls.lock();
+      }
+    };
+    this.canvas.addEventListener('click', engageHandler, false);
+    if (this.clickToEngage) {
+      this.clickToEngage.addEventListener('click', engageHandler, false);
+    }
 
     // fade in / volume
 
@@ -112,8 +130,27 @@ class Game {
     window.write('>> boot sequence complete', 0, 0, null);
     window.showCredits();
 
-    // show launch button
+    // show resume button in terminal (accessible via Esc)
     document.getElementById('enterBtn').style.display = 'block';
+
+    // Auto-enter the city immediately without requiring a click on Launch
+    this.init();
+    this.blocker.style.backgroundColor = '#25004bb9';
+    this.blocker.classList.add('hide');
+
+    if (this.hud && this.settings.mode === 'drive') {
+      this.hud.style.display = 'flex';
+    }
+    if (this.mapSystem) {
+      this.mapSystem.setMinimapVisible(true);
+    }
+    if (this.courier) {
+      this.courier.setHudVisible(true);
+      this.courier.startEpisode({ keepAutopilot: true, deferIntro: true });
+    }
+    if (this.clickToEngage) {
+      this.clickToEngage.style.display = 'block';
+    }
 
   }
 
@@ -134,8 +171,8 @@ class Game {
       soundFx: true,
       windshieldShader: 'simple',
       renderScaling: 1.0,
-      timeMode: 'night',
-      weatherMode: 'clear'
+      timeMode: 'dynamic',
+      weatherMode: 'dynamic'
     };
 
     if (window.userSettings.hasOwnProperty('mode')) this.settings.mode = window.userSettings.mode;
@@ -362,6 +399,9 @@ class Game {
         // ignore if boot terminal is visible
         if (!this.blocker.classList.contains('hide')) return;
         this.toggleFullMap(!this.mapSystem.isOpen);
+      } else if (event.code === 'KeyN' && !event.repeat && this.mapSystem.isOpen) {
+        this.mapSystem.toggleActiveRoute();
+        this.mapSystem.renderFullMap();
       } else if (event.code === 'Escape' && this.mapSystem.isOpen) {
         this.toggleFullMap(false);
       }
@@ -516,6 +556,9 @@ class Game {
     this.playerController.update();
 
     if (this.mapSystem) {
+      if (this.playerController.key_pressed_n) {
+        this.mapSystem.toggleActiveRoute();
+      }
       const heading = (this.settings.mode === 'drive')
         ? this.player.car_dir
         : (this.player.camera.rotation.y - Math.PI);
@@ -628,6 +671,8 @@ class Game {
     this.initAudio();
     this.blocker.style.backgroundColor = '#25004bb9';
     this.blocker.classList.add('hide');
+    if (this.clickToEngage) this.clickToEngage.style.display = 'none';
+    if (this.courier) this.courier.flushPendingIntro();
     if (this.mapSystem && this.mapSystem.isOpen) {
       this.mapSystem.closeFullMap();
     }
@@ -635,6 +680,7 @@ class Game {
   }
   onControlsLock() {
     this.playerController.enabled = true;
+    if (this.clickToEngage) this.clickToEngage.style.display = 'none';
     if (this.hud && this.settings.mode == 'drive') {
       this.hud.style.display = 'flex';
     }

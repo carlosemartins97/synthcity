@@ -72,6 +72,14 @@ class PlayerCar {
     this.bounceShake = 0;
     this.lastBounceTime = 0;
 
+    // autopilot 3D obstacle avoidance ray helpers (smoothed to prevent abrupt jerks)
+    this.avoidRayDir = new Vector3();
+    this.avoidOrigin = new Vector3();
+    this.avoidAltOffset = 0;
+    this.smoothAvoidYaw = 0;
+    this.smoothAvoidY = 0;
+    this.smoothSpeedFactor = 1.0;
+
     // hud elements
     this.hudModeEl = document.getElementById('hudMode');
     this.hudCamEl = document.getElementById('hudCam');
@@ -258,19 +266,81 @@ class PlayerCar {
 
     /*--- UPDATE CAR STEERING & ORIENTATION ---*/
 
-    if (this.autopilot) {
-      if (this.autoaltitude) {
-        this.height_step += 0.001;
-        this.body.position.y = (((Math.cos(this.height_step)) + 1) * 150) + 115;
-      }
+    let autopilotGpsTurnSlowdown = 1.0;
+    let autopilotHasGpsTarget = false;
 
-      this.car_dir_v += this.angle_dist(this.car_dir, this.car_dir_to) * 0.001;
-      this.car_pitch_v += this.angle_dist(this.car_pitch, this.car_pitch_to) * 0.004;
-      this.car_dir_v *= 0.965;
-      this.car_pitch_v *= 0.965;
+    if (this.autopilot) {
+      const apTarget = (window.game && window.game.mapSystem)
+        ? window.game.mapSystem.getAutopilotTargetPoint(this.body.position.x, this.body.position.z)
+        : null;
+
+      if (apTarget) {
+        autopilotHasGpsTarget = true;
+        // 1. Exact avenue centerline heading (never turns early — routeTargetIdx only advances at <= 3.2m of intersection center)
+        const desiredDir = Math.atan2(apTarget.x - this.body.position.x, apTarget.z - this.body.position.z);
+
+        // 2. Vertical 3D BVH obstacle avoidance ONLY (bridges, tramways, overhead beams).
+        // Zero lateral yaw push so asymmetric building setbacks NEVER push the car off the exact avenue centerline!
+        const avoid = this.computeAutopilotAvoidance();
+        this.smoothAvoidYaw = 0;
+        this.smoothAvoidY += (avoid.avoidY - this.smoothAvoidY) * 0.18;
+        this.smoothSpeedFactor += (avoid.speedFactor - this.smoothSpeedFactor) * 0.16;
+
+        this.car_dir_to = desiredDir;
+        this.car_pitch_to = this.clamp(this.smoothAvoidY * 0.22, -0.16, 0.16);
+
+        // Crisp, critically-damped yaw alignment
+        const angleErr = this.angle_dist(this.car_dir, this.car_dir_to);
+        const targetTurnRate = this.clamp(angleErr * 0.12, -0.055, 0.055);
+        this.car_dir_v += (targetTurnRate - this.car_dir_v) * 0.35;
+
+        this.car_pitch_v += this.angle_dist(this.car_pitch, this.car_pitch_to) * 0.014;
+        this.car_pitch_v *= 0.86;
+
+        // 3. Brake smoothly straight into the center of the 90° intersection, then hover-pivot in place (0 speed!)
+        const absErr = Math.abs(angleErr);
+        let cornerSlow = 1.0;
+        if (apTarget.cornerDist !== undefined && apTarget.cornerDist < 52) {
+          cornerSlow = this.clamp(0.14 + (apTarget.cornerDist / 52) * 0.86, 0.14, 1.0);
+        }
+        let turnSlow = 1.0;
+        if (absErr > 0.14) {
+          // True zero-radius VTOL hover-pivot right at the center of the intersection until aligned!
+          turnSlow = 0.0;
+        } else if (absErr > 0.04) {
+          turnSlow = this.clamp(1.0 - (absErr - 0.04) * 7.0, 0.25, 1.0);
+        }
+        autopilotGpsTurnSlowdown = Math.min(cornerSlow, turnSlow, this.smoothSpeedFactor);
+
+        // 4. Maintain safe canyon altitude + smooth vertical dodge over/under bridges & beams
+        if (Math.abs(this.smoothAvoidY) > 0.03) {
+          this.avoidAltOffset = this.clamp(this.avoidAltOffset + this.smoothAvoidY * 1.4, -38, 22);
+        } else {
+          this.avoidAltOffset *= 0.99;
+        }
+        const baseCruiseY = Math.min(58, this.maxAltitude - 17);
+        const targetCruiseY = this.clamp(baseCruiseY + this.avoidAltOffset, this.minAltitude + 8, this.maxAltitude - 5);
+        this.body.position.y += (targetCruiseY - this.body.position.y) * 0.05;
+      } else {
+        // Free-cruise autopilot when no mission or custom pin is active
+        if (this.autoaltitude) {
+          this.height_step += 0.001;
+          this.body.position.y = (((Math.cos(this.height_step)) + 1) * 150) + 115;
+        }
+
+        this.car_dir_v += this.angle_dist(this.car_dir, this.car_dir_to) * 0.001;
+        this.car_pitch_v += this.angle_dist(this.car_pitch, this.car_pitch_to) * 0.004;
+        this.car_dir_v *= 0.965;
+        this.car_pitch_v *= 0.965;
+      }
 
       this.car_dir += this.car_dir_v;
       this.car_pitch += this.car_pitch_v;
+
+      // Rotate cockpit view smoothly along with GPS turns while keeping mouse free-look
+      if (apTarget && this.cameraMode === 'first') {
+        this.camera_target.rotation.y += this.car_dir_v;
+      }
     } else {
       // manual keyboard steering (A/D)
       if (this.controller.key_left) this.car_dir_v += this.manual_turn_accel;
@@ -304,20 +374,33 @@ class PlayerCar {
     if (this.autopilot) {
       let accel = this.turboActive ? this.move_accel * 3.0 : this.move_accel;
 
-      this.velocity.z -= Math.cos(-this.car_dir + Math.PI) * Math.cos(this.car_pitch) * accel;
-      this.velocity.x += Math.sin(-this.car_dir + Math.PI) * Math.cos(this.car_pitch) * accel;
-      this.velocity.y += Math.sin(this.car_pitch) * accel;
-
-      this.move_max_speed = this.walk_speed;
-      if (this.turboActive) this.move_max_speed = this.run_speed * 1.65;
-      else if (this.controller.key_up) this.move_max_speed = this.run_speed;
+      this.move_max_speed = this.walk_speed * autopilotGpsTurnSlowdown;
+      if (this.turboActive) this.move_max_speed = this.run_speed * 1.65 * autopilotGpsTurnSlowdown;
+      else if (this.controller.key_up) this.move_max_speed = this.run_speed * autopilotGpsTurnSlowdown;
       else if (this.controller.key_down) this.move_max_speed = this.brake_speed;
       this.move_max_speed *= (1 + (-this.car_pitch / Math.PI) * 2);
 
-      if (this.move_max_speed_current < this.move_max_speed) this.move_max_speed_current = this.move_max_speed;
-      if (this.move_max_speed_current >= this.move_max_speed) this.move_max_speed_current -= this.move_accel * 2;
+      if (autopilotHasGpsTarget) {
+        // Zero lateral skid on GPS autopilot; instant stop when hover-pivoting 90° at intersection center!
+        const currentSpeed = Math.hypot(this.velocity.x, this.velocity.z);
+        const easeRate = this.move_max_speed < currentSpeed ? 0.35 : 0.10;
+        const nextSpeed = this.move_max_speed <= 0.005
+          ? 0
+          : currentSpeed + (this.move_max_speed - currentSpeed) * easeRate;
+        this.velocity.x = Math.sin(this.car_dir) * nextSpeed;
+        this.velocity.z = Math.cos(this.car_dir) * nextSpeed;
+        this.velocity.y = 0;
+        this.move_max_speed_current = this.move_max_speed;
+      } else {
+        this.velocity.z -= Math.cos(-this.car_dir + Math.PI) * Math.cos(this.car_pitch) * accel;
+        this.velocity.x += Math.sin(-this.car_dir + Math.PI) * Math.cos(this.car_pitch) * accel;
+        this.velocity.y += Math.sin(this.car_pitch) * accel;
 
-      this.velocity.clampLength(0, this.move_max_speed_current);
+        if (this.move_max_speed_current < this.move_max_speed) this.move_max_speed_current = this.move_max_speed;
+        if (this.move_max_speed_current >= this.move_max_speed) this.move_max_speed_current -= this.move_accel * 2;
+
+        this.velocity.clampLength(0, this.move_max_speed_current);
+      }
     } else {
       const forwardX = Math.sin(this.car_dir);
       const forwardZ = Math.cos(this.car_dir);
@@ -573,6 +656,98 @@ class PlayerCar {
       this.turboOverlayEl.classList.toggle('active', this.turboActive);
     }
 
+  }
+
+  // Cleanly disengage autopilot and smoothly brake to a hover stop in Manual mode
+  disengageAutopilotAndHover() {
+    if (!this.autopilot) return;
+    this.autopilot = false;
+    this.autoaltitude = false;
+    this.car_dir_to = this.car_dir;
+    this.car_pitch_to = 0;
+    this.car_dir_v = 0;
+    this.avoidAltOffset = 0;
+    this.smoothAvoidYaw = 0;
+    this.smoothAvoidY = 0;
+    this.smoothSpeedFactor = 1.0;
+    this.velocity.multiplyScalar(0.22);
+    if (this.soundChimeDown !== null) {
+      if (this.soundChimeDown.isPlaying) this.soundChimeDown.stop();
+      this.soundChimeDown.play();
+    }
+  }
+
+  // Multi-height & corridor-aware BVH raycasts to smoothly dodge bridges, beams, tramways, and facades
+  computeAutopilotAvoidance() {
+    const result = { avoidYaw: 0, avoidY: 0, speedFactor: 1.0 };
+    if (!window.game || !window.game.collider || !window.game.collider.enabled) return result;
+
+    const collider = window.game.collider;
+    const origin = this.body.position;
+    const dir = this.car_dir;
+
+    const probe = (yawOffset, pitchOffset, maxDist, yOff = 0) => {
+      const a = dir + yawOffset;
+      const cosP = Math.cos(pitchOffset);
+      this.avoidOrigin.set(origin.x, origin.y + yOff, origin.z);
+      this.avoidRayDir.set(Math.sin(a) * cosP, Math.sin(pitchOffset), Math.cos(a) * cosP).normalize();
+      const hits = collider.raycast(this.avoidOrigin, this.avoidRayDir);
+      if (hits && hits.length > 0 && hits[0].distance < maxDist) {
+        return hits[0].distance;
+      }
+      return maxDist;
+    };
+
+    // Check forward at 3 heights (-1.6m, 0m, +1.6m) so thin bridges/beams cannot slip past the hull
+    const cMid = probe(0, 0, 74, 0);
+    const cTop = probe(0, 0, 70, 1.6);
+    const cBot = probe(0, 0, 70, -1.6);
+    const centerDist = Math.min(cMid, cTop, cBot);
+
+    // Side feelers (narrow + wide) to keep spinner centered inside the 24m avenue
+    const leftNarrow = probe(0.22, 0, 44, 0);   // +12.5 deg
+    const rightNarrow = probe(-0.22, 0, 44, 0); // -12.5 deg
+    const leftWide = probe(0.50, 0, 26, 0);     // +28 deg
+    const rightWide = probe(-0.50, 0, 26, 0);   // -28 deg
+
+    const leftClear = Math.min(leftNarrow, leftWide);
+    const rightClear = Math.min(rightNarrow, rightWide);
+
+    // Gentle centering push away from building facades (never abrupt)
+    if (leftClear < 20 || rightClear < 20) {
+      const leftPush = (20 - Math.min(leftClear, 20)) / 20;
+      const rightPush = (20 - Math.min(rightClear, 20)) / 20;
+      result.avoidYaw += (rightPush - leftPush) * 0.34;
+    }
+
+    // Bridge / overhead beam / frontal obstacle detection
+    if (centerDist < 68) {
+      const upDist = probe(0, 0.32, 74, 1.0);
+      const downDist = probe(0, -0.32, 74, -1.0);
+
+      const canGoUp = origin.y < this.maxAltitude - 8;
+      const canGoDown = origin.y > this.minAltitude + 10;
+
+      // Vertical escape (over or under bridges/tramways) — primary dodge in narrow avenues!
+      if (canGoUp && (!canGoDown || upDist >= downDist)) {
+        result.avoidY = 0.95;
+      } else if (canGoDown) {
+        result.avoidY = -0.95;
+      }
+
+      // Only nudge horizontally if the side is actually open (> 26m) — never steer into avenue walls!
+      if (Math.max(leftClear, rightClear) > 26 && Math.abs(leftClear - rightClear) > 6) {
+        const horizUrgency = (1 - centerDist / 68) * 0.28;
+        result.avoidYaw += (leftClear > rightClear ? horizUrgency : -horizUrgency);
+      }
+
+      // Smoothly slow down as obstacle gets close so vertical dodge completes with plenty of margin
+      if (centerDist < 42) {
+        result.speedFactor = this.clamp(centerDist / 42, 0.22, 1.0);
+      }
+    }
+
+    return result;
   }
 
   handleBounceCollision() {

@@ -33,6 +33,7 @@ class PlayerController {
 		this.key_pressed_t = false;
 		this.key_pressed_g = false;
 		this.key_pressed_j = false;
+		this.key_pressed_n = false;
     this.key_pressed_right_bracket = false;
 		this.key_pressed_left_bracket = false;
     this.key_pressed_p = false;
@@ -70,6 +71,7 @@ class PlayerController {
 		this.key_pressed_t = false;
 		this.key_pressed_g = false;
 		this.key_pressed_j = false;
+		this.key_pressed_n = false;
     this.key_pressed_right_bracket = false;
 		this.key_pressed_left_bracket = false;
     this.key_pressed_p = false;
@@ -183,6 +185,9 @@ class PlayerController {
 					break;
 				case 'KeyJ': //j for courier mission shift
 					if (!event.repeat) this.key_pressed_j = true;
+					break;
+				case 'KeyN': //n to cycle active custom pin
+					if (!event.repeat) this.key_pressed_n = true;
 					break;
         case 'Space': //space
 					event.preventDefault();
