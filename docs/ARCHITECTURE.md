@@ -136,7 +136,7 @@ Possui dois modos alternáveis com **`X`**, câmera 1ª/3ª pessoa com **`V`/`C`
 ## 8. Metrópole Finita (`6km × 6km`), Distritos, Eventos e Mapa (`MapSystem` + `WorldEvents`)
 
 - **[src/data/districts.js](../src/data/districts.js):** trava a seed canônica `#9746` e define a metrópole finita de `40 × 40` blocos (`[-3040m, +3040m]`) dividida em **4 distritos geométricos** (`NEON CORE`, `EMERALD SPIRE`, `CRIMSON SECTOR`, `VIOLET INDUSTRIAL`).
-- **[src/classes/MapSystem.js](../src/classes/MapSystem.js):** renderiza em Canvas 2D o **minimapa circular** e o **mapa geral (`M`)** com bordas neon dos 4 distritos, perímetro de 6km, 1 missão protegida + 1 pin customizado (alternância com `N`), **GPS A\*** persistente que desvia de megabuildings e **beacons holográficos 3D** com fade de proximidade.
+- **[src/classes/MapSystem.js](../src/classes/MapSystem.js):** renderiza em Canvas 2D o **minimapa circular** e o **mapa geral (`M`)** com bordas neon dos 4 distritos, perímetro de 6km, marcadores do episódio, do contrato extra e do pin pessoal (alternância com `N`), **GPS A\*** persistente que desvia de megabuildings e **beacons holográficos 3D** com fade de proximidade.
 - **[src/classes/WorldEvents.js](../src/classes/WorldEvents.js):** gerencia **dirigíveis publicitários** com holofotes no céu, **perseguições policiais aéreas** (giroflex vermelho/azul + sirene espacial Web Audio) e eventos opcionais de **Carga Perdida (S.O.S.)** exibidos no radar e no mapa.
 
 ---
@@ -166,3 +166,24 @@ Possui dois modos alternáveis com **`X`**, câmera 1ª/3ª pessoa com **`V`/`C`
    ```
    - O plugin `UpdateIndexHtmlPlugin` em `webpack.config.js` atualiza automaticamente o hash `dist/main.<hash>.js` dentro de `index.html` a cada build (sem edição manual!).
 4. Sirva a raiz do projeto (`synthcity/`) via servidor HTTP local (ex.: `python3 -m http.server 8080` ou `npx http-server`).
+
+
+## 11. Progresso, comércio e atividades opcionais
+
+| Módulo | Responsabilidade |
+|---|---|
+| [ProgressSave](../src/classes/ProgressSave.js) | Centraliza saldo, totais do turno, inventário, equipamentos, memória, episódio, rota extra, ponto de retorno e configuração por spinner em `localStorage` (`synthcity_progress_v1`). Completa saves da versão 1 com os valores padrão e importa IDs de Caixas-Pretas do formato legado quando necessário. |
+| [CityReactivity](../src/classes/CityReactivity.js) | Abre o painel ao pairar no heliponto, despacha ações por doca e calcula a tecla de saída depois da última ação. A Cápsula grava doca e casco e mostra o resumo do turno. A primeira entrega do episódio libera o comércio. |
+| [Commerce](../src/data/commerce.js) | Centraliza preços, alcances, rotas extras e definições do radar, scanner, corretor, penhor, peças e Terminal de Lore. |
+| [SideContracts](../src/classes/SideContracts.js) | Controla uma rota extra de coleta e entrega por vez, com estado próprio salvo e navegação no MapSystem. A conclusão credita a recompensa e devolve a seleção à rota do episódio quando aplicável. |
+| [CityReactivity](../src/classes/CityReactivity.js) e [MapSystem](../src/classes/MapSystem.js) | Aplicam os alcances do radar às Caixas-Pretas e ao S.O.S., respectivamente. O corretor grava a informação comprada no save e o mapa a usa até o jogador coletar a Caixa. |
+| [WorldEvents](../src/classes/WorldEvents.js) e [DockCatalog](../src/classes/DockCatalog.js) | O resgate de S.O.S. alimenta o inventário que o penhor liquida. O catálogo da doca Emerald lista as memórias e libera o texto integral das Caixas coletadas mediante decodificação. |
+
+Na retomada em [index.js](../src/index.js), o jogo aplica o spinner e seus equipamentos, restaura o retorno da Cápsula e o episódio, depois recompõe a rota extra. As compras e recompensas passam por `ProgressSave.commit`, que rejeita débitos acima do saldo.
+
+## 12. Garagem, spinners e cabines
+
+- [SpinnerGarage](../src/classes/SpinnerGarage.js) controla as abas de veículos, visual e áudio, incluindo a prévia de pintura e neon e a audição do motor via [EngineAudition](../src/classes/EngineAudition.js). [SpinnerPreview](../src/classes/SpinnerPreview.js) reutiliza o renderer do jogo e atualiza a prévia quando há interação.
+- [spinner_vehicles.js](../src/data/spinner_vehicles.js) define os seis veículos e suas características de voo. [spinner_cosmetics.js](../src/data/spinner_cosmetics.js) define os cosméticos compartilhados. O save guarda a seleção visual e as peças instaladas por veículo. [PlayerCar](../src/classes/PlayerCar.js) aplica esse conjunto ao trocar de spinner.
+- [SpinnerModels](../src/classes/SpinnerModels.js) produz e agrupa as geometrias externas dos cinco modelos compráveis e o suporte de carga do Courier. A garagem e o carro em voo compartilham os modelos mantidos em cache pelo PlayerCar. Casco e acabamento usam lotes por material, com luzes agrupadas numa malha e canopy separado.
+- [SpinnerCockpit](../src/classes/SpinnerCockpit.js) define o ponto de vista, os comandos e os instrumentos dos cinco modelos compráveis. Reutiliza as texturas internas do Courier. A telemetria usa uma textura Canvas compartilhada e só é redesenhada em primeira pessoa quando os dados mudam, até 8 Hz. A cabine é renderizada depois do bloom da cidade.

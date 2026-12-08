@@ -163,8 +163,8 @@ Inspirado em **Cloudpunk**, o modo de entregas traz narrativa pelo rádio com le
 
 ## 11. Concessionária de Spinners e Terminal de Lore
 
-- **Garagem da Concessionária:** encontre o Sky-Dock magenta no **Neon Core** e pressione `4` ao pairar no heliponto. Compare os seis modelos na aba Spinners. O catálogo vai do **Courier** de fábrica ao **Zenith**, com **Interceptor** (3.200₵), **Kestrel** (4.600₵), **Aegis** (6.400₵), **Specter** (8.500₵) e **Zenith** (11.000₵). Os carros de categoria superior ganham velocidade, aceleração, proteção e autonomia. A ficha compara os limites manuais na escala do HUD, usando as peças instaladas em cada modelo.
-- **Personalização:** em Visual, escolha pintura e neon. As opções **Pintura sob medida** e **Neon sob medida** liberam cores livres e permitem aplicar novas cores sem outro débito. Na aba Áudio, ouça o motor em marcha lenta e sob turbo. Cosméticos adquiridos ficam disponíveis para ambos os spinners, que mantêm conjuntos equipados separados. As peças da Fábrica são compradas para o spinner atualmente em uso.
+- **Garagem da Concessionária:** encontre o Sky-Dock magenta no **Neon Core** e pressione `4` ao pairar no heliponto após a primeira entrega. Compare os seis modelos na aba Spinners. O catálogo vai do **Courier** de fábrica ao **Zenith**, com **Interceptor** (3.200₵), **Kestrel** (4.600₵), **Aegis** (6.400₵), **Specter** (8.500₵) e **Zenith** (11.000₵). Os carros de categoria superior ganham velocidade, aceleração, proteção e autonomia. A ficha compara os limites manuais na escala do HUD, usando as peças instaladas em cada modelo.
+- **Personalização:** em Visual, escolha pintura e neon. As opções **Pintura sob medida** e **Neon sob medida** liberam cores livres e permitem aplicar novas cores sem outro débito. Na aba Áudio, ouça o motor em marcha lenta e sob turbo. Cosméticos adquiridos ficam disponíveis para todos os spinners, que mantêm conjuntos equipados separados. As peças da Fábrica são compradas para o spinner atualmente em uso.
 - **Inspeção e voo:** arraste a prévia para girar, use a roda do mouse para aproximar e alterne o modo noturno para ver a cor do turbo. Volte ao voo pelo botão ou com `Esc`. Se necessário, clique na tela para retomar o controle. Em voo, use `V` para ver a carroceria e `I` para abrir ou fechar o diagnóstico do spinner.
 - **Terminal de Lore:** fica no **Emerald Sky-Cafe** e abre após a primeira entrega. Pressione `4` no heliponto, depois use `1` e `2` para navegar pelas oito Caixas-Pretas. Para uma Caixa já coletada, pressione `3` para decodificar a memória por **90₵**. O texto integral fica disponível para reler no Terminal sempre que voltar. Use `4` para sair do catálogo.
 
@@ -172,3 +172,13 @@ Inspirado em **Cloudpunk**, o modo de entregas traz narrativa pelo rádio com le
 ### Cabines em primeira pessoa
 
 Os cinco modelos acima do Courier têm cabines próprias. Use `V` ou `C` para alternar a câmera. O painel dentro do carro mostra velocidade, altitude, casco, turbo e modo de voo. Mova o mouse para olhar pelas laterais do para-brisa. O Courier mantém a cabine original.
+
+
+| Spinner | Cabine | Carroceria |
+|---|---|---|
+| Courier | Interior original do carro de entregas | Dois módulos de carga na traseira |
+| Interceptor | Manche aberto e dois mostradores circulares | Cupê de capô longo, aerofólio e barra luminosa no teto |
+| Kestrel | Volante compacto e faixa de luzes de corrida | Fuselagem estreita, asas em delta e deriva dorsal |
+| Aegis | Painel centrado no casco e comandos protegidos | Ponte elevada, para-brisa estreito e blindagem segmentada |
+| Specter | Dois manches laterais e painel deslocado | Cabine assimétrica e motores espaçados em braços laterais |
+| Zenith | Painel panorâmico e seletores circulares | Cúpula oval, turbinas anelares e proa bifurcada |

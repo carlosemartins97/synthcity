@@ -16,7 +16,8 @@ SynthCity is an interactive WebGL experience built with [Three.js](https://three
 ## Modifications
 
 - When making modifications to `src`, run `npm run build`
-- Update `index.html` to include the appropriate `main.[hash].js` file
+- The build updates the bundle reference in `index.html` automatically.
+- When a feature changes player-facing behavior, implementation, or planned scope, update the corresponding documentation in the same change. See [Gameplay](docs/GAMEPLAY.md), [Architecture](docs/ARCHITECTURE.md), and [Roadmap](docs/ROADMAP.md).
 
 ## Credits
 
