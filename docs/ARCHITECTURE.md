@@ -20,8 +20,11 @@ Este documento descreve como o **SynthCity** (fork de [jeffbeene/synthcity](http
 ```text
 synthcity/
 ├── index.html                  # Entrada HTML, terminal de boot, configurações, HUD e <canvas>
-├── webpack.config.js           # Entry: ./src/index.js -> Output: ./dist/main.[contenthash].js
-├── package.json                # Dependências e script `npm run build`
+├── vercel.json                 # Configuração de deploy estático na Vercel (outputDirectory: ".")
+├── webpack.config.js           # Entry: ./src/index.js -> Output: ./dist/main.[contenthash].js + auto-sync HTML
+├── package.json                # Dependências e scripts `npm run dev` / `npm run build`
+├── scripts/
+│   └── generate_voices.py      # Gerador gratuito (edge-tts) das vozes neurais pt-BR dos personagens
 ├── css/
 │   └── style-v6.css            # Tema cyberpunk/terminal + estilos do HUD
 ├── js/
@@ -32,28 +35,31 @@ synthcity/
 │   ├── models/                 # Modelos .obj (spinner, prédios, megabuildings, ads, toppers, tráfego)
 │   ├── textures/               # Texturas PBR, mapas emissivos, céus (sky_night/sky_day) e vidro
 │   ├── sounds/                 # Efeitos sonoros (vento, estresse, ambiente, chimes, colisão)
+│   ├── voices/                 # Vozes neurais pré-geradas por idioma (ex.: pt-BR/*.mp3)
 │   └── music/                  # 16 faixas synthwave (.mp3) tocadas pela classe Radio
 ├── dist/                       # Bundle de produção gerado pelo Webpack
-├── docs/                       # Documentação de arquitetura e roadmap
+├── docs/                       # Documentação de arquitetura, gameplay e roadmap
 └── src/
     ├── index.js                # Classe Game: inicialização, loop principal, cena, luzes e eventos
     ├── data/
+    │   ├── districts.js                # Mapa finito 6km x 6km (seed #9746) e os 4 distritos canônicos
     │   └── story_ep01.js               # Roteiro i18n (pt-BR) e definição de personagens do Episódio 01
     └── classes/
         ├── AssetManager.js             # Carregamento centralizado de texturas, .obj e materiais
         ├── Collider.js                 # Gerenciador de colisão BVH com filtro espacial
-        ├── Generator.js                # Grid circular infinito que acompanha a câmera
-        ├── GeneratorItem_CityBlock.js  # Prédios, megabuildings, anúncios, toppers, fumaça, holofotes
-        ├── GeneratorItem_CityLight.js  # Pool de 10 PointLights coloridas distribuídas pela cidade
-        ├── GeneratorItem_Traffic.js    # Carros voadores circulando em camadas de altitude
+        ├── Generator.js                # Grid circular sob demanda que acompanha a câmera
+        ├── GeneratorItem_CityBlock.js  # Prédios (limitados aos 6km), megabuildings, ads e arcos Skyway
+        ├── GeneratorItem_CityLight.js  # Pool de 10 PointLights coloridas pela paleta do distrito
+        ├── GeneratorItem_Traffic.js    # Carros voadores com rastros luminosos (faróis + lanternas)
         ├── GeneratorUtils.js           # Helpers de ruído, rotação e seleção de materiais
         ├── PlayerController.js         # Captura de teclado, mouse e scroll (com reset ao destravar)
-        ├── PlayerCar.js                # Modo Drive: física do spinner, autopilot, voo manual e HUD
+        ├── PlayerCar.js                # Modo Drive: física, voo manual, autopilot 90° BVH e perímetro 6km
         ├── Player.js                   # Modo Freeroam: câmera livre
-        ├── Radio.js                    # Playlist embaralhada com metadados, prev/next, pause e HUD
-        ├── Weather.js                  # Ciclo dia/noite dinâmico, chuva e tempestade com relâmpagos
-        ├── MapSystem.js                # Minimapa circular blueprint, mapa tático (M), GPS A* e beacon 3D
-        ├── DialogueSystem.js           # Caixa de comms estilo Cloudpunk, typewriter, escolhas e synth bleeps
+        ├── Radio.js                    # 3 estações FM (B), volume independente (+/-), EQ e ducking
+        ├── Weather.js                  # Ciclo dia/noite e clima dinâmicos + áudio procedural chuva/trovão
+        ├── MapSystem.js                # Minimapa circular, mapa 6km com distritos (M), GPS A* e beacons 3D
+        ├── WorldEvents.js              # Dirigíveis neon, perseguições policiais com sirene e Carga S.O.S.
+        ├── DialogueSystem.js           # Caixa de comms estilo Cloudpunk, vozes neurais e filtros Web Audio
         ├── CourierSystem.js            # Orquestrador do Episódio 01, teto aéreo (85m) e HUD de missão/GPS
         └── Shaders.js                  # Shaders auxiliares
 ```
@@ -125,21 +131,20 @@ Possui dois modos alternáveis com **`X`**, câmera 1ª/3ª pessoa com **`V`/`C`
 
 ---
 
-## 7. Ambientes, Clima e Pós-Processamento (`WeatherSystem`)
+## 7. Ambientes, Clima e Áudio Procedural (`WeatherSystem` + `Radio`)
 
 - Em [src/classes/Weather.js](../src/classes/Weather.js), `WeatherSystem` gerencia:
-  - **Horário (`night`, `day`, `dynamic` — tecla `T`):** interpola suavemente `scene.background`, `scene.fog`, `sunLight`, `ambientLight`, `bloomPass.strength`, `cityLights` e a emissividade das janelas dos prédios.
-  - **Clima (`clear`, `rain`, `storm` — tecla `G`):** gera até 1.600 partículas de chuva (`LineSegments`) centralizadas no jogador e, no modo `storm`, adiciona vento mais forte e relâmpagos periódicos via `DirectionalLight`.
+  - **Horário (`dynamic`, `night`, `day` — tecla `T`):** interpola suavemente `scene.background`, `scene.fog` (com névoa de crepúsculo + paleta do distrito atual), `sunLight`, `ambientLight`, `bloomPass.strength`, `cityLights` e janelas emissivas.
+  - **Clima (`dynamic`, `clear`, `rain`, `storm` — tecla `G`):** interpola continuamente `rainIntensity` e `stormIntensity`, controlando até 1.600 partículas de chuva, visibilidade, **áudio contínuo de chuva** e **relâmpagos com som de trovão sincronizado** via Web Audio API.
+- Em [src/classes/Radio.js](../src/classes/Radio.js): 3 estações FM (`ALL MIX`, `NIGHT DRIVE`, `CHILL WAVE` com `B`), equalizador animado e **faixa de volume 100% independente (`+`/`-`)** com `setDucking()` para não afetar vozes, clima ou efeitos sonoros.
 
 ---
 
-## 8. Mapa Infinito e Waypoints (`MapSystem`)
+## 8. Metrópole Finita (`6km × 6km`), Distritos, Eventos e Mapa (`MapSystem` + `WorldEvents`)
 
-- Em [src/classes/MapSystem.js](../src/classes/MapSystem.js), o mapa consulta o mesmo `cityBlockNoise` e `GeneratorUtils.fixNoise()` usados por `GeneratorItem_CityBlock`, com cache determinístico por célula `(gx, gz)`.
-- Renderiza em **Canvas 2D**:
-  - **Minimapa circular** (*heading-up* no canto superior direito) com indicador de Norte (`N`), coordenadas do setor e seta de borda para waypoints distantes.
-  - **Mapa geral (`M`)** (*north-up* em tela cheia) com *pan* (arrastar), *zoom* (scroll) e clique para posicionar waypoints.
-- **Beacon 3D & GPS A\*:** cada waypoint ativa um feixe vertical neon colorido (âmbar para coleta, verde para entrega, magenta para custom) e calcula a rota ótima pelas avenidas usando **A\*** (priorizando *Skyways*), renderizada tanto no minimapa circular quanto no mapa geral e traduzida em instruções *turn-by-turn*.
+- **[src/data/districts.js](../src/data/districts.js):** trava a seed canônica `#9746` e define a metrópole finita de `40 × 40` blocos (`[-3040m, +3040m]`) dividida em **4 distritos geométricos** (`NEON CORE`, `EMERALD SPIRE`, `CRIMSON SECTOR`, `VIOLET INDUSTRIAL`).
+- **[src/classes/MapSystem.js](../src/classes/MapSystem.js):** renderiza em Canvas 2D o **minimapa circular** e o **mapa geral (`M`)** com bordas neon dos 4 distritos, perímetro de 6km, 1 missão protegida + 1 pin customizado (alternância com `N`), **GPS A\*** persistente que desvia de megabuildings e **beacons holográficos 3D** com fade de proximidade.
+- **[src/classes/WorldEvents.js](../src/classes/WorldEvents.js):** gerencia **dirigíveis publicitários** com holofotes no céu, **perseguições policiais aéreas** (giroflex vermelho/azul + sirene espacial Web Audio) e eventos opcionais de **Carga Perdida (S.O.S.)** exibidos no radar e no mapa.
 
 ---
 

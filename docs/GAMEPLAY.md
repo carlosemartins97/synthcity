@@ -28,7 +28,7 @@ Guia completo de controles, mecânicas de voo, câmera, turbo, colisões, clima/
 | `B` | Alterna estação de rádio (**ALL MIX → NIGHT DRIVE → CHILL WAVE**) |
 | `[` / `]` | Música anterior / próxima faixa no rádio |
 | `P` | Pausar / retomar música |
-| `+` / `-` | Aumentar / diminuir volume master (com barra visual no HUD) |
+| `+` / `-` | Aumentar / diminuir **volume apenas da Rádio** (independente das vozes e efeitos) |
 | `Esc` | Abrir terminal / pausar captura do mouse |
 
 ---

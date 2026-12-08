@@ -30,8 +30,8 @@ Registro das melhorias planejadas e implementadas neste fork para tornar o **Syn
 - [x] **Clima & Horário Dinâmicos com Transição Suave:** modo `Dynamic` ativo por padrão tanto para horário (com névoa de crepúsculo/amanhecer) quanto para clima (interpolação contínua de chuva, vento, visibilidade e relâmpagos).
 - [x] **Autopilot Guiado por GPS + Seleção de Pins (`N` / clique no mapa):** o piloto automático segue a rota A\* da missão ativa ou do pin customizado selecionado pelo jogador, com curvas puras de 90°, desvio 3D de pontes/vigas e parada automática em Modo Manual ao chegar.
 - [x] **Áudio Climático Procedural:** som contínuo de chuva proporcional à intensidade e som de trovão sincronizado com os relâmpagos via Web Audio API.
-- [x] **Rádio Aprimorado:** 3 estações temáticas (`ALL MIX`, `NIGHT DRIVE`, `CHILL WAVE` com tecla `B`), equalizador neon animado e barra visual de volume (`+`/`-`).
-- [x] **Dev Experience (DX):** `UpdateIndexHtmlPlugin` no Webpack atualizando `index.html` automaticamente a cada build + script `npm run dev` com `--watch`.
+- [x] **Rádio Aprimorado:** 3 estações temáticas (`ALL MIX`, `NIGHT DRIVE`, `CHILL WAVE` com tecla `B`), equalizador neon animado e **volume independente (`+`/`-`)** separado das vozes e sons ambientes.
+- [x] **Dev Experience (DX) & Deploy:** `UpdateIndexHtmlPlugin` no Webpack atualizando `index.html` automaticamente a cada build, script `npm run dev` com `--watch` e `vercel.json` pronto para deploy estático gratuito.
 - [x] **Cidade Viva & Metrópole Finita (`6km × 6km`, Seed `#9746`):** 4 Distritos geometricamente delimitados e desenhados com bordas/rótulos no Mapa Geral (`M`) (`NEON CORE`, `EMERALD SPIRE`, `CRIMSON SECTOR`, `VIOLET INDUSTRIAL`), limite de espaço aéreo, rios de luz no tráfego, arcos neon nas *Skyways*, dirigíveis publicitários, perseguições policiais aéreas e eventos de **Carga Perdida (S.O.S.)**.
 - [x] **Documentação de Gameplay:** atualizado [GAMEPLAY.md](./GAMEPLAY.md) com tabela completa de controles e mecânicas.
 
