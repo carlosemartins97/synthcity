@@ -223,6 +223,9 @@ class Radio {
         currentTrack.audio.setBuffer( buffer );
         currentTrack.audio.setVolume( this.getEffectiveVolume() );
         currentTrack.audio.onEnded = () => {
+          if (Math.random() < 0.45 && window.game && window.game.cityReactivity && typeof window.game.cityReactivity.triggerRadioBulletin === 'function') {
+            window.game.cityReactivity.triggerRadioBulletin();
+          }
           this.playNext();
         }
         if (this.tracks[this.trackIndex] === currentTrack && !this.paused) {

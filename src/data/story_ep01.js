@@ -54,6 +54,16 @@ export const SPEAKERS = {
     voiceFilter: 'ethereal',
     speechPitch: 1.25,
     speechRate: 0.95
+  },
+  fm_host: {
+    id: 'fm_host',
+    name: 'SYNTH FM 104.9',
+    channel: 'BOLETIM AO VIVO',
+    color: '#ff2a6d',
+    pitch: 290,
+    voiceFilter: 'radio',
+    speechPitch: 0.98,
+    speechRate: 1.06
   }
 };
 

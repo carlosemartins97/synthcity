@@ -10,7 +10,10 @@ import edge_tts
 
 LOCALE = "pt-BR"
 OUTPUT_DIR = os.path.join(os.path.dirname(__file__), "..", "assets", "voices", LOCALE)
-STORY_FILE = os.path.join(os.path.dirname(__file__), "..", "src", "data", "story_ep01.js")
+STORY_FILES = [
+    os.path.join(os.path.dirname(__file__), "..", "src", "data", "story_ep01.js"),
+    os.path.join(os.path.dirname(__file__), "..", "src", "data", "reactive_city.js"),
+]
 
 # Distinct free Microsoft Neural pt-BR voices + pitch/rate profiles for each character
 # (Combined with real-time Web Audio robot/radio/ethereal filters in DialogueSystem.js)
@@ -20,6 +23,7 @@ VOICE_MAP = {
     "vex":     {"voice": "pt-BR-AntonioNeural",             "rate": "+14%", "pitch": "+14Hz"},
     "lyra":    {"voice": "pt-BR-ThalitaMultilingualNeural", "rate": "-2%",  "pitch": "+0Hz"},
     "echo":    {"voice": "pt-BR-FranciscaNeural",           "rate": "-8%",  "pitch": "+16Hz"},
+    "fm_host": {"voice": "pt-BR-ThalitaMultilingualNeural", "rate": "+5%",  "pitch": "+3Hz"},
 }
 
 def extract_lines(js_path):
@@ -52,7 +56,10 @@ async def generate_one(line_id, speaker, text):
 
 async def main():
     os.makedirs(OUTPUT_DIR, exist_ok=True)
-    lines = extract_lines(STORY_FILE)
+    lines = []
+    for path in STORY_FILES:
+        if os.path.exists(path):
+            lines.extend(extract_lines(path))
     print(f"Found {len(lines)} dialogue lines. Generating into {OUTPUT_DIR}...")
     for line_id, speaker, text in lines:
         await generate_one(line_id, speaker, text)

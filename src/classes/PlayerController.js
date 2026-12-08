@@ -35,6 +35,7 @@ class PlayerController {
 		this.key_pressed_j = false;
 		this.key_pressed_n = false;
 		this.key_pressed_b = false;
+		this.key_pressed_l = false;
     this.key_pressed_right_bracket = false;
 		this.key_pressed_left_bracket = false;
     this.key_pressed_p = false;
@@ -74,6 +75,7 @@ class PlayerController {
 		this.key_pressed_j = false;
 		this.key_pressed_n = false;
 		this.key_pressed_b = false;
+		this.key_pressed_l = false;
     this.key_pressed_right_bracket = false;
 		this.key_pressed_left_bracket = false;
     this.key_pressed_p = false;
@@ -193,6 +195,9 @@ class PlayerController {
 					break;
 				case 'KeyB': //b to cycle radio station band
 					if (!event.repeat) this.key_pressed_b = true;
+					break;
+				case 'KeyL': //l to toggle spinner headlights
+					if (!event.repeat) this.key_pressed_l = true;
 					break;
         case 'Space': //space
 					event.preventDefault();

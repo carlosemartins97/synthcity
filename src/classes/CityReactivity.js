@@ -1,0 +1,540 @@
+import {
+  Group,
+  Mesh,
+  CylinderGeometry,
+  TorusGeometry,
+  BoxGeometry,
+  OctahedronGeometry,
+  MeshBasicMaterial,
+  DoubleSide
+} from 'three';
+
+import {
+  SKY_DOCKS,
+  HIDDEN_SIGNALS,
+  NORA_CONTEXT_LINES,
+  RADIO_BULLETINS
+} from '../data/reactive_city.js';
+import { buildSkyDockShop } from './SkyDockBuilder.js';
+
+const BLACKBOX_STORAGE_KEY = 'synthcity_blackboxes_v1';
+
+class CityReactivity {
+
+  constructor(params) {
+    this.scene = params.scene;
+    this.player = params.player;
+    this.dialogue = params.dialogue;
+    this.courier = params.courier;
+    this.mapSystem = params.mapSystem;
+    this.weather = params.weather;
+    this.worldEvents = params.worldEvents;
+
+    this.pulseTime = 0;
+
+    // 1. Sky-Docks (Neon Drive-Thrus & Repair Pads)
+    this.skyDocks = [];
+    this.activeDock = null;
+    this.dismissedDockId = null;
+    this.dockPanelEl = document.getElementById('skydockPanel');
+    this.dockTitleEl = document.getElementById('skydockTitle');
+    this.dockSubEl = document.getElementById('skydockSub');
+    this.dockStatusEl = document.getElementById('skydockStatus');
+    this.dockOpt1El = document.getElementById('skydockOpt1');
+    this.dockOpt2El = document.getElementById('skydockOpt2');
+    this.initSkyDocks();
+
+    // 2. Hidden Signals / Black Boxes (8 collectible lore beacons)
+    this.collectedIds = this.loadCollectedBlackBoxes();
+    this.hiddenSignals = [];
+    this.sonarCtx = null;
+    this.sonarTimer = 0;
+    this.radarEl = document.getElementById('signalRadar');
+    this.radarValEl = document.getElementById('signalRadarVal');
+    this.radarBarEl = document.getElementById('signalRadarBar');
+    this.initHiddenSignals();
+
+    // 3. Contextual NORA-7 Reaction tracking
+    this.visitedDistricts = new Set(['neon_core']);
+    this.lastContextTime = -60;
+    this.stormReacted = false;
+    this.blimpReacted = false;
+    this.contextCooldown = 36; // seconds between ambient NORA-7 remarks
+
+    // 4. Radio FM Live City Bulletins
+    this.bulletinTimer = 75 + Math.random() * 30;
+    this.lastBulletinKey = null;
+  }
+
+  /* =========================================================
+     1. SKY-DOCKS / DRIVE-THRUS NEON
+     ========================================================= */
+
+  initSkyDocks() {
+    for (let i = 0; i < SKY_DOCKS.length; i++) {
+      const cfg = SKY_DOCKS[i];
+      const dockObj = buildSkyDockShop(cfg);
+      this.scene.add(dockObj.group);
+      this.skyDocks.push(dockObj);
+    }
+  }
+
+  isMenuOpen() {
+    return this.activeDock !== null;
+  }
+
+  updateSkyDocks(dt, playerPos, controller) {
+    let hoveredDock = null;
+
+    for (let i = 0; i < this.skyDocks.length; i++) {
+      const dock = this.skyDocks[i];
+      // Parking pad center is slightly forward (+14m Z) from building center
+      const padX = dock.cfg.x;
+      const padZ = dock.cfg.z + 14;
+      const dist2D = Math.hypot(padX - playerPos.x, padZ - playerPos.z);
+
+      // Subtle animated details: runway corner strobes, gentle lantern sway, rotating landmark halo
+      if (dock.strobeMats) {
+        const pulse = 0.16 + (Math.sin(this.pulseTime * 2.8 + i) * 0.5 + 0.5) * 0.24;
+        for (let s = 0; s < dock.strobeMats.length; s++) {
+          dock.strobeMats[s].opacity = pulse;
+        }
+      }
+      if (dock.lanterns) {
+        for (let l = 0; l < dock.lanterns.length; l++) {
+          dock.lanterns[l].rotation.z = Math.sin(this.pulseTime * 1.9 + l * 0.8 + i) * 0.08;
+        }
+      }
+      if (dock.haloRing) {
+        dock.haloRing.rotation.z += dt * 0.9;
+        dock.haloRing.rotation.y += dt * 0.6;
+      }
+
+      // Hover detection above the rooftop landing pad (y = 52.5 -> player hovers between 53m and 78m)
+      if (dist2D < 44 && playerPos.y >= dock.cfg.y - 2 && playerPos.y <= dock.cfg.y + 26) {
+        hoveredDock = dock.cfg;
+      }
+    }
+
+    // Clear dismissed lock once player leaves the dock perimeter
+    if (!hoveredDock) {
+      this.dismissedDockId = null;
+      if (this.activeDock) {
+        this.closeDockMenu();
+      }
+      return;
+    }
+
+    if (this.dismissedDockId === hoveredDock.id) {
+      return;
+    }
+
+    // Open interactive mini menu when player slows down / hovers near the pad
+    const speed = this.player ? this.player.velocity.length() : 0;
+    if (!this.activeDock && speed < 1.35) {
+      this.openDockMenu(hoveredDock);
+    }
+
+    if (this.activeDock && controller) {
+      // Refresh prices/hull label dynamically
+      this.renderDockMenuText();
+
+      const dialogueChoiceOpen = this.dialogue && this.dialogue.hasActiveChoice();
+      if (!dialogueChoiceOpen) {
+        if (controller.key_pressed_1) {
+          this.handleDockRepair();
+        } else if (controller.key_pressed_2) {
+          this.handleDockFood();
+        } else if (controller.key_pressed_3) {
+          this.dismissedDockId = this.activeDock.id;
+          this.closeDockMenu();
+        }
+      }
+    }
+  }
+
+  openDockMenu(dockCfg) {
+    this.activeDock = dockCfg;
+    if (this.dockPanelEl) {
+      this.dockPanelEl.style.display = 'block';
+      this.dockPanelEl.style.borderColor = dockCfg.cssColor;
+    }
+    this.renderDockMenuText();
+  }
+
+  renderDockMenuText() {
+    if (!this.activeDock) return;
+    const cfg = this.activeDock;
+    const hull = this.player ? Math.round(this.player.hull) : 100;
+    const credits = this.courier ? this.courier.credits : 0;
+    const needsRepair = hull < 98;
+    const repairCost = (!needsRepair || credits < cfg.repairPrice) ? 0 : cfg.repairPrice;
+
+    if (this.dockTitleEl) {
+      this.dockTitleEl.textContent = cfg.name;
+      this.dockTitleEl.style.color = cfg.cssColor;
+    }
+    if (this.dockSubEl) {
+      this.dockSubEl.textContent = cfg.subtitle;
+    }
+    if (this.dockStatusEl) {
+      this.dockStatusEl.textContent = `CASCO: ${hull}%  ·  CRÉDITOS: ${credits}₵`;
+    }
+    if (this.dockOpt1El) {
+      const costText = repairCost === 0 ? 'GRÁTIS' : `${repairCost}₵`;
+      this.dockOpt1El.innerHTML = `<span class="skydock-key">1</span><span>REPARAR CASCO 100% + TURBO</span><span class="skydock-price">${costText}</span>`;
+    }
+    if (this.dockOpt2El) {
+      this.dockOpt2El.innerHTML = `<span class="skydock-key">2</span><span>${cfg.foodName} (+TURBO 3M)</span><span class="skydock-price">${cfg.foodPrice}₵</span>`;
+    }
+  }
+
+  closeDockMenu() {
+    this.activeDock = null;
+    if (this.dockPanelEl) {
+      this.dockPanelEl.style.display = 'none';
+    }
+  }
+
+  handleDockRepair() {
+    if (!this.activeDock || !this.player) return;
+    const cfg = this.activeDock;
+    const needsRepair = this.player.hull < 98;
+    const credits = this.courier ? this.courier.credits : 0;
+    const cost = (!needsRepair || credits < cfg.repairPrice) ? 0 : cfg.repairPrice;
+
+    if (cost > 0 && this.courier) {
+      this.courier.credits -= cost;
+      this.courier.updateHud();
+    }
+
+    this.player.repairHull(100);
+    this.player.refillTurbo();
+    this.playChime();
+
+    if (this.mapSystem) {
+      this.mapSystem.showToast(cost > 0
+        ? `>> CASCO 100% + TURBO RECARREGADO (-${cost}₵) <<`
+        : '>> CASCO 100% + TURBO RECARREGADO (CORTESIA) <<'
+      );
+    }
+
+    this.speakContextual(NORA_CONTEXT_LINES.hull_repaired, true);
+    this.dismissedDockId = cfg.id;
+    this.closeDockMenu();
+  }
+
+  handleDockFood() {
+    if (!this.activeDock || !this.player) return;
+    const cfg = this.activeDock;
+    const credits = this.courier ? this.courier.credits : 0;
+
+    if (credits < cfg.foodPrice) {
+      if (this.mapSystem) {
+        this.mapSystem.showToast(`>> CRÉDITOS INSUFICIENTES (${cfg.foodPrice}₵) <<`);
+      }
+      return;
+    }
+
+    if (this.courier) {
+      this.courier.credits -= cfg.foodPrice;
+      this.courier.updateHud();
+    }
+
+    this.player.refillTurbo();
+    this.player.applyTurboBuff(180); // 3 minutes turbo overclock
+    this.playChime();
+
+    if (this.mapSystem) {
+      this.mapSystem.showToast(`>> ${cfg.foodName} (-${cfg.foodPrice}₵) · TURBO OVERCLOCK 3:00 <<`);
+    }
+
+    this.speakContextual(cfg.foodLine, true);
+    this.dismissedDockId = cfg.id;
+    this.closeDockMenu();
+  }
+
+  /* =========================================================
+     2. HIDDEN SIGNALS / BLACK BOXES (LORE + PROXIMITY RADAR)
+     ========================================================= */
+
+  loadCollectedBlackBoxes() {
+    try {
+      const raw = window.localStorage.getItem(BLACKBOX_STORAGE_KEY);
+      if (!raw) return new Set();
+      const arr = JSON.parse(raw);
+      return new Set(Array.isArray(arr) ? arr : []);
+    } catch (e) {
+      return new Set();
+    }
+  }
+
+  saveCollectedBlackBoxes() {
+    try {
+      window.localStorage.setItem(BLACKBOX_STORAGE_KEY, JSON.stringify(Array.from(this.collectedIds)));
+    } catch (e) {}
+  }
+
+  initHiddenSignals() {
+    const coreGeo = new OctahedronGeometry(2.6, 0);
+    const ringGeo = new TorusGeometry(6.5, 0.22, 8, 28);
+    ringGeo.rotateX(Math.PI / 2);
+
+    for (let i = 0; i < HIDDEN_SIGNALS.length; i++) {
+      const cfg = HIDDEN_SIGNALS[i];
+      const collected = this.collectedIds.has(cfg.id);
+
+      const group = new Group();
+      group.position.set(cfg.x, cfg.y, cfg.z);
+
+      const core = new Mesh(
+        coreGeo,
+        new MeshBasicMaterial({ color: 0xc56bff, wireframe: true })
+      );
+      group.add(core);
+
+      const inner = new Mesh(
+        new OctahedronGeometry(1.4, 0),
+        new MeshBasicMaterial({ color: 0x00ff95, transparent: true, opacity: 0.65 })
+      );
+      group.add(inner);
+
+      const ring = new Mesh(
+        ringGeo,
+        new MeshBasicMaterial({ color: 0x00ff95, transparent: true, opacity: 0.42, depthWrite: false })
+      );
+      group.add(ring);
+
+      group.visible = !collected;
+      this.scene.add(group);
+
+      this.hiddenSignals.push({
+        cfg,
+        collected,
+        group,
+        core,
+        ring,
+        searchX: cfg.x + cfg.searchOffsetX,
+        searchZ: cfg.z + cfg.searchOffsetZ,
+        searchRadius: 270
+      });
+    }
+  }
+
+  updateHiddenSignals(dt, playerPos) {
+    let nearestDist = Infinity;
+    let nearestSig = null;
+
+    for (let i = 0; i < this.hiddenSignals.length; i++) {
+      const sig = this.hiddenSignals[i];
+      if (sig.collected) continue;
+
+      sig.core.rotation.y += dt * 1.6;
+      sig.core.rotation.x += dt * 0.7;
+      sig.ring.rotation.y -= dt * 1.2;
+      sig.group.position.y = sig.cfg.y + Math.sin(this.pulseTime * 2.5 + i) * 1.8;
+
+      const d = Math.hypot(sig.cfg.x - playerPos.x, sig.cfg.z - playerPos.z);
+      if (d < nearestDist) {
+        nearestDist = d;
+        nearestSig = sig;
+      }
+
+      // Collect Black Box when flying within 34m!
+      if (d < 34 && Math.abs(sig.cfg.y - playerPos.y) < 30) {
+        this.collectBlackBox(sig);
+        return;
+      }
+    }
+
+    // Proximity Sonar Radar (active within 360m of any uncollected Black Box)
+    if (nearestSig && nearestDist <= 360) {
+      const strength = Math.max(5, Math.min(100, Math.round((1 - nearestDist / 360) * 100)));
+      if (this.radarEl) this.radarEl.style.display = 'flex';
+      if (this.radarValEl) this.radarValEl.textContent = `${strength}% (${Math.round(nearestDist)}M)`;
+      if (this.radarBarEl) this.radarBarEl.style.width = `${strength}%`;
+
+      const pingInterval = Math.max(0.32, 1.85 - (strength / 100) * 1.5);
+      this.sonarTimer -= dt;
+      if (this.sonarTimer <= 0) {
+        this.sonarTimer = pingInterval;
+        this.playSonarPing(strength);
+      }
+    } else {
+      if (this.radarEl) this.radarEl.style.display = 'none';
+      this.sonarTimer = 0.2;
+    }
+  }
+
+  collectBlackBox(sig) {
+    sig.collected = true;
+    sig.group.visible = false;
+    this.collectedIds.add(sig.cfg.id);
+    this.saveCollectedBlackBoxes();
+
+    if (this.courier) {
+      this.courier.credits += sig.cfg.reward;
+      this.courier.updateHud();
+    }
+
+    this.playChime();
+    const totalFound = this.collectedIds.size;
+    if (this.mapSystem) {
+      this.mapSystem.showToast(`>> ${sig.cfg.code}: ${sig.cfg.title} (${totalFound}/${HIDDEN_SIGNALS.length}) +${sig.cfg.reward}₵ <<`);
+    }
+
+    // Always play NORA-7 lore transmission for collected black boxes
+    this.speakContextual(sig.cfg.line, true);
+  }
+
+  playSonarPing(strength) {
+    if (!window.game || !window.game.audioInitialized || !window.game.settings.soundFx) return;
+    try {
+      if (!this.sonarCtx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        this.sonarCtx = new AudioCtx();
+      }
+      if (this.sonarCtx.state === 'suspended') {
+        this.sonarCtx.resume().catch(() => {});
+      }
+      const sfxGain = typeof window.game.getSfxGain === 'function' ? window.game.getSfxGain() : 0.5;
+      const vol = 0.045 * (0.4 + (strength / 100) * 0.6) * sfxGain;
+      if (vol <= 0.0005) return;
+
+      const now = this.sonarCtx.currentTime;
+      const osc = this.sonarCtx.createOscillator();
+      const gain = this.sonarCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(760 + strength * 5.2, now);
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+
+      osc.connect(gain);
+      gain.connect(this.sonarCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.15);
+    } catch (e) {}
+  }
+
+  /* =========================================================
+     3. CONTEXTUAL NORA-7 & SYNTH FM 104.9 LIVE BULLETINS
+     ========================================================= */
+
+  canSpeakAmbient() {
+    if (!this.dialogue) return false;
+    if (!window.game || !window.game.audioInitialized) return false;
+    // Never interrupt active story dialogues or player choices
+    if (this.dialogue.currentLine || this.dialogue.queue.length > 0 || this.dialogue.waitingForChoice) {
+      return false;
+    }
+    return true;
+  }
+
+  speakContextual(line, force = false) {
+    if (!line || !this.dialogue) return;
+    if (!window.game || !window.game.audioInitialized) return;
+
+    if (!force) {
+      if (!this.canSpeakAmbient()) return;
+      if (this.pulseTime - this.lastContextTime < this.contextCooldown) return;
+    } else if (this.dialogue.waitingForChoice) {
+      return;
+    }
+
+    this.lastContextTime = this.pulseTime;
+    this.dialogue.enqueue([line]);
+  }
+
+  onDistrictChanged(districtId) {
+    const key = 'district_' + districtId;
+    const line = NORA_CONTEXT_LINES[key];
+    if (!line) return;
+
+    // Speak on first discovery of a district (or occasionally when returning later)
+    if (!this.visitedDistricts.has(districtId)) {
+      this.visitedDistricts.add(districtId);
+      this.speakContextual(line, false);
+    }
+  }
+
+  onHullCritical() {
+    this.speakContextual(NORA_CONTEXT_LINES.hull_critical, true);
+  }
+
+  updateAmbientReactions(dt, playerPos) {
+    if (!this.canSpeakAmbient()) return;
+
+    // React when a heavy electrical storm ramps up
+    if (this.weather && this.weather.stormIntensity > 0.65 && !this.stormReacted) {
+      this.stormReacted = true;
+      this.speakContextual(NORA_CONTEXT_LINES.heavy_storm, false);
+      return;
+    }
+    if (this.weather && this.weather.stormIntensity < 0.2) {
+      this.stormReacted = false;
+    }
+
+    // React when flying close beneath an advertising blimp
+    if (!this.blimpReacted && this.worldEvents && this.worldEvents.blimps) {
+      for (let i = 0; i < this.worldEvents.blimps.length; i++) {
+        const b = this.worldEvents.blimps[i];
+        const d = Math.hypot(b.group.position.x - playerPos.x, b.group.position.z - playerPos.z);
+        if (d < 155) {
+          this.blimpReacted = true;
+          this.speakContextual(NORA_CONTEXT_LINES.blimp_nearby, false);
+          return;
+        }
+      }
+    }
+
+    // Periodic Synth FM 104.9 Live City News Bulletins
+    this.bulletinTimer -= dt;
+    if (this.bulletinTimer <= 0) {
+      this.bulletinTimer = 105 + Math.random() * 45;
+      if (window.game && window.game.radio && !window.game.radio.paused) {
+        this.triggerRadioBulletin();
+      }
+    }
+  }
+
+  triggerRadioBulletin() {
+    if (!this.canSpeakAmbient()) return;
+
+    const candidates = ['boulevards', 'night_vibe', 'police_alert'];
+    if (this.weather && (this.weather.rainIntensity > 0.45 || this.weather.stormIntensity > 0.35)) {
+      candidates.unshift('storm');
+    }
+    if (this.courier && this.courier.completedCount > 0) {
+      candidates.unshift('courier_fame');
+    }
+
+    // Pick one different from the last bulletin
+    let chosenKey = candidates[Math.floor(Math.random() * candidates.length)];
+    if (chosenKey === this.lastBulletinKey && candidates.length > 1) {
+      chosenKey = candidates.find(k => k !== this.lastBulletinKey) || chosenKey;
+    }
+    this.lastBulletinKey = chosenKey;
+    this.speakContextual(RADIO_BULLETINS[chosenKey], false);
+  }
+
+  playChime() {
+    if (this.player && this.player.soundChimeUp) {
+      const s = this.player.soundChimeUp;
+      if (s.isPlaying) s.stop();
+      s.play();
+    }
+  }
+
+  update(delta, playerPos, controller) {
+    const dt = Math.min(delta || 0.016, 0.1);
+    this.pulseTime += dt;
+
+    this.updateSkyDocks(dt, playerPos, controller);
+    this.updateHiddenSignals(dt, playerPos);
+    this.updateAmbientReactions(dt, playerPos);
+  }
+
+}
+
+export { CityReactivity };

@@ -13,6 +13,7 @@ const controlsText = {
     'use <space> / <ctrl> to ascend / descend',
     'use <q,e> or <1,2,3> to set max speed',
     'hold <shift> for turbo boost (nitro)',
+    'press <l> to toggle headlights (farol)',
     'press <t> for time, <g> for weather',
     'press <m> for map, <n> toggle mission/pin',
     'press <j> to start courier shift (ep.01)',

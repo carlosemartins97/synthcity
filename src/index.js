@@ -38,6 +38,7 @@ import { MapSystem } from './classes/MapSystem.js';
 import { DialogueSystem } from './classes/DialogueSystem.js';
 import { CourierSystem } from './classes/CourierSystem.js';
 import { WorldEvents } from './classes/WorldEvents.js';
+import { CityReactivity } from './classes/CityReactivity.js';
 import { CANONICAL_WORLD_SEED } from './data/districts.js';
 
 import { Generator } from './classes/Generator.js';
@@ -479,6 +480,20 @@ class Game {
       courier: this.courier
     });
 
+    // Reactive city: Sky-Docks, Hidden Black Boxes, contextual NORA-7 & Synth FM 104.9 live bulletins
+    this.cityReactivity = null;
+    if (this.settings.mode === 'drive') {
+      this.cityReactivity = new CityReactivity({
+        scene: this.scene,
+        player: this.player,
+        dialogue: this.dialogue,
+        courier: this.courier,
+        mapSystem: this.mapSystem,
+        weather: this.weather,
+        worldEvents: this.worldEvents
+      });
+    }
+
     // time
 
     this.clock = new Clock();
@@ -655,6 +670,7 @@ class Game {
     if (this.dialogue) this.dialogue.update(delta, this.playerController);
     if (this.courier) this.courier.update(delta, this.playerController);
     if (this.worldEvents) this.worldEvents.update(delta, this.player.body.position);
+    if (this.cityReactivity) this.cityReactivity.update(delta, this.player.body.position, this.playerController);
     this.playerController.update();
 
     if (this.mapSystem) {
@@ -759,6 +775,9 @@ class Game {
       this.mapSystem.setMinimapVisible(false);
       if (this.hud) this.hud.style.display = 'none';
       if (this.courier) this.courier.setHudVisible(false);
+      if (this.cityReactivity) this.cityReactivity.closeDockMenu();
+      const radarEl = document.getElementById('signalRadar');
+      if (radarEl) radarEl.style.display = 'none';
       if (this.controls.isLocked) {
         this.controls.unlock();
       }
@@ -803,6 +822,11 @@ class Game {
     if (this.courier) {
       this.courier.setHudVisible(false);
     }
+    if (this.cityReactivity) {
+      this.cityReactivity.closeDockMenu();
+    }
+    const radarEl = document.getElementById('signalRadar');
+    if (radarEl) radarEl.style.display = 'none';
     if (this.mapSystem && this.mapSystem.isOpen) {
       // keep full map open instead of showing boot terminal
       this.mapSystem.setMinimapVisible(false);

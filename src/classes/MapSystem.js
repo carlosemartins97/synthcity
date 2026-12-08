@@ -1194,6 +1194,30 @@ class MapSystem {
       }
     }
 
+    // Draw nearby Sky-Docks on circular minimap
+    const skyDocksMini = (window.game && window.game.cityReactivity) ? window.game.cityReactivity.skyDocks : null;
+    if (skyDocksMini) {
+      for (let i = 0; i < skyDocksMini.length; i++) {
+        const cfg = skyDocksMini[i].cfg;
+        const ddx = cfg.x - this.playerX;
+        const ddz = cfg.z - this.playerZ;
+        const dsx = -ddx * scale;
+        const dsy = -ddz * scale;
+        if (Math.hypot(dsx, dsy) <= radius - 10) {
+          ctx.save();
+          ctx.translate(dsx, dsy);
+          ctx.fillStyle = 'rgba(6, 12, 24, 0.9)';
+          ctx.fillRect(-4.5, -4.5, 9, 9);
+          ctx.strokeStyle = cfg.cssColor;
+          ctx.lineWidth = 1.4;
+          ctx.strokeRect(-4.5, -4.5, 9, 9);
+          ctx.fillStyle = cfg.cssColor;
+          ctx.fillRect(-1.5, -1.5, 3, 3);
+          ctx.restore();
+        }
+      }
+    }
+
     ctx.restore(); // end world rotation
 
     // Subtle radar range rings
@@ -1483,6 +1507,60 @@ class MapSystem {
     }
     if (this.missionWaypoint) {
       drawFullMapMarker(this.missionWaypoint, true);
+    }
+
+    // Draw Sky-Docks & Hidden Black Box approximate search zones on Full Map
+    const reactivity = (window.game && window.game.cityReactivity) ? window.game.cityReactivity : null;
+    if (reactivity) {
+      // Uncollected Hidden Signals: dashed search circles
+      for (let i = 0; i < reactivity.hiddenSignals.length; i++) {
+        const sig = reactivity.hiddenSignals[i];
+        if (sig.collected) continue;
+        const sx = cx - (sig.searchX - this.mapCenterX) * scale;
+        const sy = cy - (sig.searchZ - this.mapCenterZ) * scale;
+        const rPx = Math.max(12, sig.searchRadius * scale);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(sx, sy, rPx, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(197, 107, 255, 0.08)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(0, 255, 149, 0.55)';
+        ctx.lineWidth = 1.3;
+        ctx.setLineDash([5, 5]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#00ff95';
+        ctx.font = 'bold 11px "Share Tech Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('? SINAL', sx, sy);
+        ctx.restore();
+      }
+
+      // Sky-Docks (Neon Repair / Drive-Thru pads)
+      for (let i = 0; i < reactivity.skyDocks.length; i++) {
+        const cfg = reactivity.skyDocks[i].cfg;
+        const dx = cx - (cfg.x - this.mapCenterX) * scale;
+        const dy = cy - (cfg.z - this.mapCenterZ) * scale;
+        ctx.save();
+        ctx.translate(dx, dy);
+        ctx.fillStyle = 'rgba(6, 12, 24, 0.92)';
+        ctx.fillRect(-6, -6, 12, 12);
+        ctx.strokeStyle = cfg.cssColor;
+        ctx.lineWidth = 1.8;
+        ctx.strokeRect(-6, -6, 12, 12);
+        ctx.fillStyle = cfg.cssColor;
+        ctx.font = 'bold 9px "Share Tech Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('H', 0, 0.5);
+        ctx.restore();
+
+        ctx.fillStyle = cfg.cssColor;
+        ctx.font = '10px "Share Tech Mono", monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText(cfg.name, dx + 10, dy + 3);
+      }
     }
 
     // Draw optional S.O.S. Lost Cargo marker on Full Map

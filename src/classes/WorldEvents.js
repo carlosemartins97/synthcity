@@ -519,6 +519,9 @@ class WorldEvents {
       if (hadPrev && this.mapSystem) {
         this.mapSystem.showToast(`>> DISTRITO: ${district.name} <<`);
       }
+      if (hadPrev && window.game && window.game.cityReactivity && typeof window.game.cityReactivity.onDistrictChanged === 'function') {
+        window.game.cityReactivity.onDistrictChanged(district.id);
+      }
     }
   }
 

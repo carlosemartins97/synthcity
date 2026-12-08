@@ -1,12 +1,20 @@
 import {
   Mesh,
   PointLight,
+  SpotLight,
   PerspectiveCamera,
   Object3D,
   Vector3,
   CylinderGeometry,
+  ConeGeometry,
+  BufferGeometry,
+  BufferAttribute,
+  Points,
+  PointsMaterial,
   MeshBasicMaterial,
+  ShaderMaterial,
   AdditiveBlending,
+  DoubleSide,
   Color
 } from 'three';
 
@@ -69,11 +77,36 @@ class PlayerCar {
     this.thirdPersonPos = new Vector3();
     this.lookTarget = new Vector3();
 
-    // bouncing collision state
+    // bouncing collision & hull integrity state (no game over)
     this.prevPosition = new Vector3(params.x, this.player_height, params.z);
     this.bounceShake = 0;
     this.lastBounceTime = 0;
+    this.lastDamageTime = 0;
     this.lastPerimeterToastTime = 0;
+    this.hull = 100;
+    this.hullMax = 100;
+    this.hullCritical = false;
+    this.hullCriticalNotified = false;
+    this.criticalSparkTimer = 0;
+    this.turboBuffTimer = 0;
+    this.sparks = [];
+    this.sparkGeo = new BufferGeometry();
+    this.sparkPositions = new Float32Array(60 * 3);
+    this.sparkGeo.setAttribute('position', new BufferAttribute(this.sparkPositions, 3));
+    this.sparkMat = new PointsMaterial({
+      color: 0xffaa33,
+      size: 0.42,
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false
+    });
+    this.sparkPoints = new Points(this.sparkGeo, this.sparkMat);
+    this.sparkPoints.frustumCulled = false;
+    this.sparkPoints.visible = false;
+    this.scene.add(this.sparkPoints);
+
+    // headlights state ([L] toggle)
+    this.headlightsOn = true;
 
     // autopilot 3D obstacle avoidance ray helpers (smoothed to prevent abrupt jerks)
     this.avoidRayDir = new Vector3();
@@ -91,6 +124,10 @@ class PlayerCar {
     this.hudAltEl = document.getElementById('hudAlt');
     this.hudTurboBarEl = document.getElementById('hudTurboBar');
     this.hudTurboValEl = document.getElementById('hudTurboVal');
+    this.hudHullBarEl = document.getElementById('hudHullBar');
+    this.hudHullValEl = document.getElementById('hudHullVal');
+    this.hudLightsEl = document.getElementById('hudLights');
+    this.hudBuffEl = document.getElementById('hudBuff');
     this.turboOverlayEl = document.getElementById('turboOverlay');
 
     // car cabin/thruster light
@@ -141,6 +178,69 @@ class PlayerCar {
     this.thrusterRight = new Mesh(trailGeo, this.thrusterMat);
     this.thrusterRight.position.set(0.16, -0.36, -2.95);
     this.car.add(this.thrusterRight);
+
+    // Spinner front headlights: gentle soft-penumbra SpotLight + custom Fresnel volumetric haze shader ([L])
+    this.headlightSpot = new SpotLight(0xffe8c8, 18, 220, Math.PI / 4.2, 0.92, 1.35);
+    this.headlightSpot.position.set(-0.63, -0.22, 2.75);
+    this.headlightTarget = new Object3D();
+    this.headlightTarget.position.set(-0.63, -4.5, 55);
+    this.car.add(this.headlightSpot);
+    this.car.add(this.headlightTarget);
+    this.headlightSpot.target = this.headlightTarget;
+
+    const beamGeo = new ConeGeometry(7.2, 54, 24, 1, true);
+    beamGeo.translate(0, -27, 0);
+    beamGeo.rotateX(-Math.PI / 2); // apex at z=0 (uv.y=1), widens softly along +Z (uv.y=0)
+
+    this.headlightBeamMat = new ShaderMaterial({
+      uniforms: {
+        uColor: { value: new Color(0x7aa0b8) },
+        uIntensity: { value: 0.085 }
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        varying vec3 vNormalView;
+        varying vec3 vViewPos;
+        void main() {
+          vUv = uv;
+          vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+          vViewPos = mvPos.xyz;
+          vNormalView = normalize(normalMatrix * normal);
+          gl_Position = projectionMatrix * mvPos;
+        }
+      `,
+      fragmentShader: `
+        varying vec2 vUv;
+        varying vec3 vNormalView;
+        varying vec3 vViewPos;
+        uniform vec3 uColor;
+        uniform float uIntensity;
+        void main() {
+          float t = clamp(1.0 - vUv.y, 0.0, 1.0);
+          float nearFade = smoothstep(0.0, 0.14, t);
+          float farFade = pow(1.0 - t, 2.45);
+          vec3 n = normalize(vNormalView);
+          vec3 v = normalize(-vViewPos);
+          float edge = pow(abs(dot(n, v)), 2.5);
+          float camFade = smoothstep(3.0, 12.0, length(vViewPos));
+          float alpha = nearFade * farFade * edge * camFade * uIntensity;
+          if (alpha < 0.001) discard;
+          gl_FragColor = vec4(uColor, alpha);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      side: DoubleSide,
+      blending: AdditiveBlending
+    });
+
+    this.headlightBeamLeft = new Mesh(beamGeo, this.headlightBeamMat);
+    this.headlightBeamLeft.position.set(-1.35, -0.34, 2.8);
+    this.car.add(this.headlightBeamLeft);
+
+    this.headlightBeamRight = new Mesh(beamGeo, this.headlightBeamMat);
+    this.headlightBeamRight.position.set(0.08, -0.34, 2.8);
+    this.car.add(this.headlightBeamRight);
 
     this.camera_fov = 50;
     this.camera_fov_to = this.camera_fov;
@@ -201,20 +301,64 @@ class PlayerCar {
       }
     }
 
+    /*--- HEADLIGHTS TOGGLE (L) ---*/
+
+    if (this.controller.key_pressed_l) {
+      this.headlightsOn = !this.headlightsOn;
+      this.headlightSpot.visible = this.headlightsOn;
+      this.headlightBeamLeft.visible = this.headlightsOn;
+      this.headlightBeamRight.visible = this.headlightsOn;
+      if (window.game && window.game.mapSystem) {
+        window.game.mapSystem.showToast(this.headlightsOn ? '>> FAROL: LIGADO <<' : '>> FAROL: DESLIGADO <<');
+      }
+    }
+
+    // Smoothly adapt headlight illumination & volumetric haze to Day/Night cycle, Rain, and Camera mode
+    if (this.headlightsOn) {
+      const dayFactor = (window.game && window.game.weather) ? window.game.weather.dayFactor : 0;
+      const rainFactor = (window.game && window.game.weather) ? window.game.weather.rainIntensity : 0;
+      const nightFactor = 1.0 - dayFactor; // 1 = full night, 0 = bright day
+
+      // Real SpotLight: gentle warm illumination without harsh specular glare under night bloom
+      this.headlightSpot.intensity = 3 + nightFactor * 19;
+
+      // Volumetric haze beam: almost invisible by day, ultra-soft atmospheric glow at night + rain scatter
+      const camMult = this.cameraMode === 'first' ? 0.65 : 1.0;
+      const beamAlpha = (0.006 + nightFactor * (0.058 + rainFactor * 0.036)) * camMult;
+      this.headlightBeamMat.uniforms.uIntensity.value = beamAlpha;
+    }
+
+    /*--- HULL CRITICAL & TURBO BUFF TIMERS ---*/
+
+    if (this.turboBuffTimer > 0) {
+      this.turboBuffTimer = Math.max(0, this.turboBuffTimer - 0.016);
+    }
+    this.hullCritical = this.hull <= 15;
+    if (this.hullCritical) {
+      this.criticalSparkTimer += 0.016;
+      if (this.criticalSparkTimer >= 0.45) {
+        this.criticalSparkTimer = 0;
+        this.spawnSparks(this.body.position, 6);
+      }
+    }
+
     /*--- TURBO (NITRO) STATE ---*/
 
-    const wantsTurbo = this.controller.key_shift && (this.autopilot || this.controller.key_up || this.velocity.length() > 0.05);
+    const hasBuff = this.turboBuffTimer > 0;
+    const drainRate = hasBuff ? this.turboDrainRate * 0.8 : this.turboDrainRate;
+    const rechargeRate = hasBuff ? this.turboRechargeRate * 1.4 : this.turboRechargeRate;
+    const wantsTurbo = !this.hullCritical && this.controller.key_shift && (this.autopilot || this.controller.key_up || this.velocity.length() > 0.05);
 
     if (wantsTurbo && !this.turboCooldown && this.turbo > 0) {
       this.turboActive = true;
-      this.turbo = Math.max(0, this.turbo - this.turboDrainRate);
+      this.turbo = Math.max(0, this.turbo - drainRate);
       if (this.turbo <= 0) {
         this.turboActive = false;
         this.turboCooldown = true;
       }
     } else {
       this.turboActive = false;
-      this.turbo = Math.min(this.turboMax, this.turbo + this.turboRechargeRate);
+      this.turbo = Math.min(this.turboMax, this.turbo + rechargeRate);
       if (this.turboCooldown && this.turbo >= 20) {
         this.turboCooldown = false;
       }
@@ -223,6 +367,7 @@ class PlayerCar {
     /*--- MAX SPEED CONTROLS (Q/E & 1/2/3) ---*/
 
     const dialogueChoiceOpen = window.game && window.game.dialogue && window.game.dialogue.hasActiveChoice();
+    const skydockOpen = window.game && window.game.cityReactivity && window.game.cityReactivity.isMenuOpen();
 
     if (this.controller.key_pressed_q) {
       this.manual_max_speed = this.clamp(
@@ -238,7 +383,7 @@ class PlayerCar {
         this.manual_max_speed_limit
       );
     }
-    if (!dialogueChoiceOpen) {
+    if (!dialogueChoiceOpen && !skydockOpen) {
       if (this.controller.key_pressed_1) this.manual_max_speed = 0.8;
       if (this.controller.key_pressed_2) this.manual_max_speed = 1.6;
       if (this.controller.key_pressed_3) this.manual_max_speed = 2.8;
@@ -407,9 +552,10 @@ class PlayerCar {
     } else {
       const forwardX = Math.sin(this.car_dir);
       const forwardZ = Math.cos(this.car_dir);
-      const activeMaxSpeed = this.turboActive
+      const hullSpeedMult = this.hullCritical ? 0.75 : 1.0;
+      const activeMaxSpeed = (this.turboActive
         ? Math.min(this.manual_max_speed * this.turboMultiplier, this.turboMaxSpeedCap)
-        : this.manual_max_speed;
+        : this.manual_max_speed) * hullSpeedMult;
       const accel = this.turboActive ? this.manual_accel * 2.4 : this.manual_accel;
 
       if (this.controller.key_up || this.turboActive) {
@@ -515,10 +661,11 @@ class PlayerCar {
       this.handleBounceCollision();
     }
 
-    // decay impact shake
+    // decay impact shake & update 3D collision sparks
     if (this.bounceShake > 0) {
       this.bounceShake = Math.max(0, this.bounceShake - 0.07);
     }
+    this.updateSparks();
 
     /*--- UPDATE CAR MESH, SHAKE & THRUSTER TRAILS ---*/
 
@@ -686,7 +833,32 @@ class PlayerCar {
       this.hudTurboBarEl.classList.toggle('cooldown', this.turboCooldown);
     }
     if (this.hudTurboValEl) {
-      this.hudTurboValEl.textContent = Math.round(this.turbo) + '%';
+      this.hudTurboValEl.textContent = this.hullCritical ? 'LOCKED' : (Math.round(this.turbo) + '%');
+    }
+    if (this.hudHullBarEl) {
+      const hullPct = Math.round(this.hull);
+      this.hudHullBarEl.style.width = hullPct + '%';
+      this.hudHullBarEl.classList.toggle('warn', hullPct <= 45 && hullPct > 15);
+      this.hudHullBarEl.classList.toggle('critical', hullPct <= 15);
+    }
+    if (this.hudHullValEl) {
+      const hullPct = Math.round(this.hull);
+      this.hudHullValEl.textContent = this.hullCritical ? (hullPct + '% CRIT') : (hullPct + '%');
+      this.hudHullValEl.className = hullPct <= 15 ? 'c-crit' : (hullPct <= 45 ? 'c3' : 'c1');
+    }
+    if (this.hudLightsEl) {
+      this.hudLightsEl.textContent = this.headlightsOn ? 'ON' : 'OFF';
+      this.hudLightsEl.className = this.headlightsOn ? 'c1' : 'c4';
+    }
+    if (this.hudBuffEl) {
+      if (this.turboBuffTimer > 0) {
+        const mins = Math.floor(this.turboBuffTimer / 60);
+        const secs = Math.floor(this.turboBuffTimer % 60);
+        this.hudBuffEl.style.display = 'inline';
+        this.hudBuffEl.textContent = `⚡ OVERCLOCK ${mins}:${secs < 10 ? '0' : ''}${secs}`;
+      } else {
+        this.hudBuffEl.style.display = 'none';
+      }
     }
     if (this.turboOverlayEl) {
       this.turboOverlayEl.classList.toggle('active', this.turboActive);
@@ -820,8 +992,26 @@ class PlayerCar {
 
     this.bounceShake = 1.0;
 
-    // play soft impact sound with cooldown to prevent audio spam
+    // Hull integrity damage + 3D sparks (no game over; cooldown avoids scraping drain)
     const now = performance.now();
+    if (now - this.lastDamageTime > 450) {
+      this.lastDamageTime = now;
+      const dmg = Math.round(this.clamp(5 + moveLen * 8, 5, 18));
+      this.hull = Math.max(0, this.hull - dmg);
+      this.spawnSparks(this.body.position, 24);
+
+      if (this.hull <= 15 && !this.hullCriticalNotified) {
+        this.hullCriticalNotified = true;
+        if (window.game && window.game.mapSystem) {
+          window.game.mapSystem.showToast('>> CASCO CRÍTICO! TURBO BLOQUEADO — PROCURE UM SKY-DOCK <<');
+        }
+        if (window.game && window.game.cityReactivity && typeof window.game.cityReactivity.onHullCritical === 'function') {
+          window.game.cityReactivity.onHullCritical();
+        }
+      }
+    }
+
+    // play soft impact sound with cooldown to prevent audio spam
     if (this.soundCrash && (now - this.lastBounceTime > 350)) {
       this.lastBounceTime = now;
       if (this.soundCrash.isPlaying) this.soundCrash.stop();
@@ -831,6 +1021,71 @@ class PlayerCar {
       this.soundCrash.setVolume(0.55 * sfxGain);
       this.soundCrash.play();
     }
+  }
+
+  spawnSparks(origin, count = 20) {
+    for (let i = 0; i < count; i++) {
+      if (this.sparks.length >= 60) this.sparks.shift();
+      this.sparks.push({
+        x: origin.x + (Math.random() - 0.5) * 2.2,
+        y: origin.y + (Math.random() - 0.5) * 1.4,
+        z: origin.z + (Math.random() - 0.5) * 2.2,
+        vx: (Math.random() - 0.5) * 0.9,
+        vy: (Math.random() - 0.2) * 0.7,
+        vz: (Math.random() - 0.5) * 0.9,
+        life: 0.45 + Math.random() * 0.35
+      });
+    }
+  }
+
+  updateSparks() {
+    if (this.sparks.length === 0) {
+      this.sparkPoints.visible = false;
+      return;
+    }
+    this.sparkPoints.visible = true;
+    const posArr = this.sparkPositions;
+    let writeIdx = 0;
+    for (let i = this.sparks.length - 1; i >= 0; i--) {
+      const s = this.sparks[i];
+      s.life -= 0.016;
+      if (s.life <= 0) {
+        this.sparks.splice(i, 1);
+        continue;
+      }
+      s.vy -= 0.025;
+      s.x += s.vx;
+      s.y += s.vy;
+      s.z += s.vz;
+      posArr[writeIdx * 3] = s.x;
+      posArr[writeIdx * 3 + 1] = s.y;
+      posArr[writeIdx * 3 + 2] = s.z;
+      writeIdx++;
+    }
+    // Hide unused slots far away
+    for (let i = writeIdx; i < 60; i++) {
+      posArr[i * 3] = 0;
+      posArr[i * 3 + 1] = -9999;
+      posArr[i * 3 + 2] = 0;
+    }
+    this.sparkGeo.attributes.position.needsUpdate = true;
+  }
+
+  repairHull(amount = 100) {
+    this.hull = Math.min(this.hullMax, this.hull + amount);
+    if (this.hull > 15) {
+      this.hullCritical = false;
+      this.hullCriticalNotified = false;
+    }
+  }
+
+  refillTurbo() {
+    this.turbo = this.turboMax;
+    this.turboCooldown = false;
+  }
+
+  applyTurboBuff(seconds = 180) {
+    this.turboBuffTimer = Math.max(this.turboBuffTimer, seconds);
   }
 
   // window resize callback

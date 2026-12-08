@@ -21,7 +21,7 @@
 
     <script src="https://code.jquery.com/jquery-3.7.1.min.js" integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo=" crossorigin="anonymous"></script>
 
-    <link rel="stylesheet" href="css/style-v6.css">
+    <link rel="stylesheet" href="css/style-v6.css?v=20261208c">
 
   </head>
 
@@ -192,6 +192,27 @@
       </div>
     </div>
 
+    <div id="skydockPanel" style="display:none;">
+      <div class="skydock-badge">ESTACIONADO NO TERRAÇO · SKY-DOCK</div>
+      <div class="skydock-header">
+        <span id="skydockTitle" class="c1">SKY-DOCK CENTRAL</span>
+        <span id="skydockSub" class="c4">OFICINA &amp; RAMEN EXPRESS</span>
+      </div>
+      <div id="skydockStatus" class="skydock-status">CASCO: 100% · CRÉDITOS: 0₵</div>
+      <div class="skydock-options">
+        <div id="skydockOpt1" class="skydock-opt"></div>
+        <div id="skydockOpt2" class="skydock-opt"></div>
+        <div class="skydock-opt skydock-exit"><span class="skydock-key">3</span><span>SAIR DO PAINEL</span><span></span></div>
+      </div>
+    </div>
+
+    <div id="signalRadar" style="display:none;">
+      <span class="signal-dot"></span>
+      <span class="c3">SINAL OCULTO:</span>
+      <div class="signal-track"><div id="signalRadarBar" class="signal-fill"></div></div>
+      <span id="signalRadarVal" class="c1">0%</span>
+    </div>
+
     <div id="commsBox" style="display:none;">
       <div id="commsAvatar" class="comms-avatar">
         <div class="comms-bars">
@@ -258,6 +279,17 @@
           <span id="hudTurboVal" class="c2">100%</span>
           <span class="hud-hint">[SHIFT]</span>
         </div>
+        <div class="hud-item hud-turbo-row">
+          <span>CASCO:</span>
+          <div class="hud-turbo-track">
+            <div id="hudHullBar" class="hud-hull-fill" style="width:100%;"></div>
+          </div>
+          <span id="hudHullVal" class="c1">100%</span>
+        </div>
+        <div class="hud-item">
+          FAROL: <span id="hudLights" class="c1">ON</span> <span class="hud-hint">[L]</span>
+          <span id="hudBuff" class="hud-buff" style="display:none;"></span>
+        </div>
       </div>
 
       <div class="hud-panel hud-right">
@@ -280,10 +312,10 @@
 
     <canvas id="canvas" style="opacity:0;"></canvas>
     
-    <script src="js/ui-v3.js"></script>
+    <script src="js/ui-v3.js?v=20261208c"></script>
     <script src="js/alea.js"></script>
 		<script src="js/proc-noise.js"></script>
-    <script src="dist/main.b7ca2f7c329f22bd8038.js" async></script>
+    <script src="dist/main.b986b0cfee6780e0675b.js" async></script>
 
   </body>
 </html>

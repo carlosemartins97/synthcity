@@ -2,7 +2,8 @@ import {
   Mesh,
   TorusGeometry,
   BoxGeometry,
-  MeshBasicMaterial
+  MeshBasicMaterial,
+  MeshPhongMaterial
 } from 'three';
 
 import { GeneratorUtils } from './GeneratorUtils.js';
@@ -13,6 +14,7 @@ import {
   isBoulevardX,
   isBoulevardZ
 } from '../data/districts.js';
+import { getSkyDockAtBlock } from '../data/reactive_city.js';
 
 // Shared geometry & per-district materials for Skyway & Grand Boulevard neon signage arches
 let sharedSkywayArchGeo = null;
@@ -78,6 +80,49 @@ class GeneratorItem_CityBlock {
     const gxInit = Math.round(this.x / cellStepInit);
     const gzInit = Math.round(this.z / cellStepInit);
     if (!isBlockInsideCity(gxInit, gzInit)) {
+      return;
+    }
+
+    // Dedicated low-rise Rooftop Sky-Dock building (off the avenues, 52m high so player pulls off-street to park!)
+    const skyDockCfg = getSkyDockAtBlock(gxInit, gzInit);
+    if (skyDockCfg) {
+      const centerX = this.x + this.cityBlockSize * 0.5;
+      const centerZ = this.z + this.cityBlockSize * 0.5;
+
+      let groundMesh = new Mesh(window.game.assets.getModel('ground'), window.game.assets.getMaterial('ground'));
+      groundMesh.rotateX(-Math.PI / 2);
+      groundMesh.position.set(centerX, 0, centerZ);
+      this.meshes.push(groundMesh);
+
+      // Solid low-rise cyberpunk base building (104m x 52m x 104m)
+      const baseGeo = new BoxGeometry(104, 52, 104);
+      baseGeo.computeBoundsTree();
+      const baseMat = new MeshPhongMaterial({ color: 0x10182a, shininess: 18 });
+      const baseMesh = new Mesh(baseGeo, baseMat);
+      baseMesh.position.set(centerX, 26, centerZ);
+      this.meshesCollid.push(baseMesh);
+
+      // Subtle architectural neon trim bands along the low-rise facade (calibrated for night bloom)
+      const trimMat = new MeshPhongMaterial({
+        color: skyDockCfg.colorHex,
+        emissive: skyDockCfg.colorHex,
+        emissiveIntensity: 0.24
+      });
+      const topTrim = new Mesh(new BoxGeometry(105, 0.9, 105), trimMat);
+      topTrim.position.set(centerX, 51.4, centerZ);
+      this.meshes.push(topTrim);
+
+      const midTrim = new Mesh(new BoxGeometry(104.8, 0.65, 104.8), trimMat);
+      midTrim.position.set(centerX, 26, centerZ);
+      this.meshes.push(midTrim);
+
+      for (var i = 0; i < this.meshes.length; i++) {
+        window.game.scene.add(this.meshes[i]);
+      }
+      for (var j = 0; j < this.meshesCollid.length; j++) {
+        window.game.scene.add(this.meshesCollid[j]);
+        window.game.collider.add(this.meshesCollid[j]);
+      }
       return;
     }
 

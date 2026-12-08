@@ -1109,3 +1109,157 @@ input[type=number] {
     transform: translateX(1px);
   }
 }
+
+/* Hull integrity bar, headlights buff, Sky-Dock panel & Hidden Signal Radar */
+.hud-hull-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #00d9ff, #00ff95);
+  box-shadow: 0 0 8px rgba(0, 255, 149, 0.55);
+  transition: width 0.15s ease;
+}
+.hud-hull-fill.warn {
+  background: linear-gradient(90deg, #ff9900, #ffd24d);
+  box-shadow: 0 0 8px rgba(255, 170, 51, 0.65);
+}
+.hud-hull-fill.critical {
+  background: linear-gradient(90deg, #ff1133, #ff4375);
+  box-shadow: 0 0 12px rgba(255, 17, 51, 0.9);
+}
+.c-crit {
+  color: #ff2a55;
+  text-shadow: 0 0 8px #ff2a55;
+}
+.hud-buff {
+  margin-left: 10px;
+  color: #ffd24d;
+  text-shadow: 0 0 8px rgba(255, 210, 77, 0.8);
+  font-weight: bold;
+}
+
+#skydockPanel {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 480px;
+  max-width: 92vw;
+  background: rgba(5, 10, 22, 0.94);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 2px solid #00fff7;
+  box-shadow: 0 0 36px rgba(0, 255, 247, 0.32), inset 0 0 24px rgba(0, 255, 247, 0.08);
+  padding: 18px 22px;
+  z-index: 260;
+  font-family: 'Share Tech Mono', monospace;
+  pointer-events: none;
+}
+.skydock-badge {
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  color: rgba(0, 255, 247, 0.78);
+  margin-bottom: 6px;
+}
+.skydock-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  border-bottom: 1px solid rgba(0, 255, 247, 0.32);
+  padding-bottom: 8px;
+  margin-bottom: 10px;
+}
+#skydockTitle {
+  font-size: 1.18rem;
+  font-weight: bold;
+  letter-spacing: 0.06em;
+}
+#skydockSub {
+  font-size: 0.8rem;
+  opacity: 0.88;
+}
+.skydock-status {
+  font-size: 0.82rem;
+  color: #ffd24d;
+  margin-bottom: 12px;
+  letter-spacing: 0.05em;
+}
+.skydock-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.9rem;
+}
+.skydock-opt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #f0fdff;
+  padding: 8px 10px;
+  background: rgba(0, 255, 247, 0.10);
+  border: 1px solid rgba(0, 255, 247, 0.35);
+}
+.skydock-opt span:nth-child(2) {
+  flex: 1;
+}
+.skydock-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  background: #00fff7;
+  color: #050a16;
+  font-weight: bold;
+  font-size: 0.85rem;
+}
+.skydock-price {
+  color: #ffd24d;
+  font-weight: bold;
+}
+.skydock-opt.skydock-exit {
+  color: rgba(200, 230, 255, 0.78);
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(200, 230, 255, 0.22);
+}
+.skydock-opt.skydock-exit .skydock-key {
+  background: rgba(200, 230, 255, 0.3);
+  color: #ffffff;
+}
+
+#signalRadar {
+  position: fixed;
+  top: 132px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: none;
+  align-items: center;
+  gap: 10px;
+  background: rgba(8, 12, 26, 0.88);
+  border: 1px solid rgba(0, 255, 149, 0.65);
+  box-shadow: 0 0 14px rgba(0, 255, 149, 0.28);
+  padding: 6px 14px;
+  z-index: 44;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.82rem;
+  pointer-events: none;
+}
+.signal-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #00ff95;
+  box-shadow: 0 0 10px #00ff95;
+}
+.signal-track {
+  width: 110px;
+  height: 7px;
+  background: rgba(0, 255, 149, 0.16);
+  border: 1px solid rgba(0, 255, 149, 0.45);
+}
+.signal-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #c56bff, #00ff95);
+  transition: width 0.15s ease;
+}
