@@ -447,6 +447,11 @@ export function buildSkyDockShop(cfg) {
   pushStatic(new CylinderGeometry(0.55, 0.85, 28, 8), pylonX, 14, pylonZ);  // mast
   pushStatic(new BoxGeometry(0.7, 17.4, 5.6), pylonX, 18.5, pylonZ);        // bladeFrame
 
+  if (cfg.showroom) {
+    pushStatic(new BoxGeometry(42, 0.7, 12), 0, 11.5, shopZ + 8);
+    pushStatic(new BoxGeometry(1.1, 11.5, 1.1), -20, 5.75, shopZ + 13);
+    pushStatic(new BoxGeometry(1.1, 11.5, 1.1), 20, 5.75, shopZ + 13);
+  }
   if (cfg.industrial) {
     pushStatic(new BoxGeometry(7, 14, 10), -23, 7, shopZ - 7);
     pushStatic(new BoxGeometry(7, 14, 10), 23, 7, shopZ - 7);

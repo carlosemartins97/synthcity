@@ -21,7 +21,7 @@
 
     <script src="https://code.jquery.com/jquery-3.7.1.min.js" integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo=" crossorigin="anonymous"></script>
 
-    <link rel="stylesheet" href="css/style-v6.css?v=20261208g">
+    <link rel="stylesheet" href="css/style-v6.css?v=20261208j">
 
   </head>
 
@@ -157,7 +157,7 @@
         <span id="skydockSub" class="c4">OFICINA &amp; RAMEN EXPRESS</span>
       </div>
       <div id="skydockStatus" class="skydock-status">CASCO: 100% · CRÉDITOS: 0₵</div>
-      <div class="skydock-options">
+      <div id="skydockOptions" class="skydock-options">
         <div id="skydockOpt1" class="skydock-opt"></div>
         <div id="skydockOpt2" class="skydock-opt"></div>
         <div class="skydock-opt"><span class="skydock-key">3</span><span>CÁPSULA · REGISTRAR RETORNO</span></div>
@@ -173,10 +173,73 @@
           <div class="skydock-opt"><span class="skydock-key">4</span><span>VENDER O LOTE</span><span id="skydockPawnValue" class="skydock-price"></span></div>
         </div>
         <div id="skydockFactory" class="skydock-options" hidden></div>
+        <div id="skydockCatalogOption" class="skydock-opt" hidden><span class="skydock-key">4</span><span id="skydockCatalogLabel"></span><span id="skydockCatalogStatus" class="skydock-price"></span></div>
         <div class="skydock-opt skydock-exit"><span id="skydockExitKey" class="skydock-key"></span><span>SAIR DO PAINEL</span></div>
       </div>
+      <section id="dockCatalog" class="dock-catalog" hidden>
+        <div class="dock-catalog-header"><span>TERMINAL DE LORE</span><span id="dockCatalogPosition"></span></div>
+        <div class="dock-catalog-header"><strong id="dockCatalogItem"></strong><span id="dockCatalogOwnership"></span></div>
+        <div id="dockCatalogMemory" class="dock-catalog-memory"></div>
+        <div class="skydock-options">
+          <div class="dock-catalog-nav">
+            <div class="skydock-opt"><span class="skydock-key">1</span><span>ANTERIOR</span></div>
+            <div class="skydock-opt"><span class="skydock-key">2</span><span>PRÓXIMO</span></div>
+          </div>
+          <div class="skydock-opt"><span class="skydock-key">3</span><span id="dockCatalogAction"></span></div>
+          <div class="skydock-opt skydock-exit"><span class="skydock-key">4</span><span>VOLTAR AO SKY-DOCK</span></div>
+        </div>
+      </section>
       <div id="skydockCapsuleSummary" class="skydock-summary" hidden></div>
     </div>
+
+    <section id="spinnerGarage" class="spinner-garage" aria-labelledby="garageTitle" hidden>
+      <header class="garage-header">
+        <div>
+          <h1 id="garageTitle">Concessionária de Spinners</h1>
+          <p id="garageActive"></p>
+        </div>
+        <div class="garage-header-actions">
+          <strong id="garageBalance"></strong>
+          <button type="button" data-command="close">Voltar ao voo <kbd>Esc</kbd></button>
+        </div>
+      </header>
+      <div class="garage-layout">
+        <div class="garage-stage">
+          <div class="garage-stage-label">
+            <p id="garageVehicleRole"></p>
+            <h2 id="garageVehicleName"></h2>
+          </div>
+          <canvas id="garagePreview" width="768" height="480" aria-label="Prévia do spinner"></canvas>
+          <div class="garage-camera" aria-label="Câmera da prévia">
+            <button type="button" data-command="left" aria-label="Girar para a esquerda">↶</button>
+            <button type="button" data-command="right" aria-label="Girar para a direita">↷</button>
+            <button type="button" data-command="out" aria-label="Afastar">−</button>
+            <button type="button" data-command="in" aria-label="Aproximar">+</button>
+            <button type="button" data-command="night" aria-pressed="false">Modo noturno</button>
+          </div>
+        </div>
+        <aside class="garage-workbench">
+          <nav class="garage-tabs" aria-label="Categorias da garagem">
+            <button type="button" data-tab="vehicles" aria-pressed="true">Spinners</button>
+            <button type="button" data-tab="visual" aria-pressed="false">Visual</button>
+            <button type="button" data-tab="parts" aria-pressed="false">Peças</button>
+            <button type="button" data-tab="audio" aria-pressed="false">Áudio</button>
+          </nav>
+          <div class="garage-workbench-body">
+            <div id="garageItems" class="garage-items"></div>
+            <div id="garageDetails" class="garage-details"></div>
+          </div>
+          <footer class="garage-footer">
+            <div class="garage-actions">
+              <button type="button" data-command="audition" hidden>Ouvir lenta</button>
+              <button type="button" data-command="audition-boost" hidden>Ouvir turbo</button>
+              <button type="button" data-command="apply">Selecionar</button>
+            </div>
+            <p id="garageStatus" role="status"></p>
+          </footer>
+        </aside>
+      </div>
+    </section>
 
     <div id="signalRadar" style="display:none;">
       <span class="signal-dot"></span>
@@ -239,6 +302,8 @@
 
     <div id="hud" style="display:none;">
       <div class="hud-panel hud-left">
+        <div class="hud-item"><span id="hudSpinner" class="c1">COURIER</span> <span class="hud-hint">[I] DIAGNÓSTICO</span></div>
+        <div id="hudSpinnerDetails" class="hud-item hud-spinner-details" hidden></div>
         <div class="hud-item">MODE: <span id="hudMode" class="c1">AUTOPILOT</span> <span class="hud-hint">[X]</span></div>
         <div class="hud-item">CAM: <span id="hudCam" class="c4">1ST PERSON</span> <span class="hud-hint">[V/C]</span></div>
         <div class="hud-item">SPD: <span id="hudSpeed" class="c3">0</span></div>
@@ -287,7 +352,7 @@
     <script src="js/ui-v3.js?v=20261208f"></script>
     <script src="js/alea.js"></script>
 		<script src="js/proc-noise.js"></script>
-    <script src="dist/main.806ea27905aebda0df59.js" async></script>
+    <script src="dist/main.882ffb8b95a3009bd849.js" async></script>
 
   </body>
 </html>

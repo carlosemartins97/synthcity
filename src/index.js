@@ -582,7 +582,7 @@ class Game {
       this.progress = new ProgressSave(() => {
         this.mapSystem.showToast('>> SAVE INDISPONÍVEL NO NAVEGADOR · PROGRESSO APENAS NESTA SESSÃO <<');
       });
-      this.player.applyPartUpgrades(this.progress);
+      this.player.applySpinnerBuild(this.progress);
       this.dialogue = new DialogueSystem({ locale: 'pt-BR' });
       this.courier = new CourierSystem({
         progress: this.progress,
@@ -665,7 +665,7 @@ class Game {
     this.controls.addEventListener( 'unlock', () => this.onControlsUnlock(), false );
 
     document.addEventListener( 'keydown', (event) => {
-      if (!this.initialized || !this.mapSystem) return;
+      if (!this.initialized || !this.mapSystem || this.cityReactivity?.garage.isOpen) return;
       if (event.code === 'KeyM' && !event.repeat) {
         // ignore if boot terminal is visible
         if (!this.blocker.classList.contains('hide')) return;
@@ -713,9 +713,11 @@ class Game {
           this.audioLoader.load( 'assets/sounds/car_ambient.wav', function( buffer ) {
             soundCarAmbient.setBuffer( buffer );
             soundCarAmbient.setLoop(true);
+            soundCarAmbient.setPlaybackRate(self.player.enginePitch);
             soundCarAmbient.setVolume(self.getSfxGain());
             soundCarAmbient.play();
             self.sfxAmbientLoops.push(soundCarAmbient);
+            self.player.soundEngine = soundCarAmbient;
           });
           const soundCarWind = new Audio( this.audioListener );
           this.audioLoader.load( 'assets/sounds/car_wind.wav', function( buffer ) {
@@ -809,6 +811,8 @@ class Game {
     if (this.audioListener) {
       this.audioListener.setMasterVolume(Math.min(this.masterVolume, 1));
     }
+
+    if (this.cityReactivity?.garage.isOpen) return;
 
     // Dynamic day/night & continuous weather simulation (locked to dynamic mode)
     if (this.weather) {
@@ -1071,9 +1075,8 @@ class Game {
     if (this.courier) {
       this.courier.setHudVisible(false);
     }
-    if (this.cityReactivity) {
-      this.cityReactivity.closeDockMenu();
-    }
+    const inGarage = this.cityReactivity?.garage.isOpen;
+    if (!inGarage) this.cityReactivity?.closeDockMenu();
     const radarEl = document.getElementById('signalRadar');
     if (radarEl) radarEl.style.display = 'none';
     if (this.mapSystem && this.mapSystem.isOpen) {
@@ -1084,7 +1087,7 @@ class Game {
     if (this.mapSystem) {
       this.mapSystem.setMinimapVisible(false);
     }
-    if (this.uiOnUnfocus) {
+    if (!inGarage && this.uiOnUnfocus) {
       this.blocker.classList.remove('hide');
     }
   }

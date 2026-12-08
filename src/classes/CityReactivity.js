@@ -18,6 +18,10 @@ import {
   RADIO_BULLETINS
 } from '../data/reactive_city.js';
 import { buildSkyDockShop } from './SkyDockBuilder.js';
+import { DockCatalog } from './DockCatalog.js';
+import { SpinnerGarage } from './SpinnerGarage.js';
+import { LORE_TERMINAL } from '../data/blackbox_memories.js';
+import { SPINNER_DEALER_ID } from '../data/spinner_cosmetics.js';
 
 import { BASE_SIGNAL_RANGE, CONTRACT_SCANNER, LONG_RANGE_RADAR, PARTS_FACTORY, PAWN_SHOP, SIGNAL_BROKER } from '../data/commerce.js';
 
@@ -48,6 +52,31 @@ class CityReactivity {
     this.dockOpt1El = document.getElementById('skydockOpt1');
     this.dockOpt2El = document.getElementById('skydockOpt2');
     this.dockExitKeyEl = document.getElementById('skydockExitKey');
+    this.dockOptionsEl = document.getElementById('skydockOptions');
+    this.dockCatalogOptionEl = document.getElementById('skydockCatalogOption');
+    this.dockCatalogLabelEl = document.getElementById('skydockCatalogLabel');
+    this.dockCatalogStatusEl = document.getElementById('skydockCatalogStatus');
+    this.catalog = new DockCatalog({
+      progress: this.progress, mapSystem: this.mapSystem, courier: this.courier,
+      onBack: () => this.closeCatalog()
+    });
+    this.garage = new SpinnerGarage({
+      progress: this.progress,
+      player: this.player,
+      onOpen: () => {
+        this.dismissedDockId = this.activeDock.id;
+        this.closeDockMenu();
+        this.player.disengageAutopilotAndHover();
+        this.player.velocity.set(0, 0, 0);
+        window.game.controls.unlock();
+      },
+      onClose: lockPointer => {
+        const game = window.game;
+        if (game.clickToEngage) game.clickToEngage.style.display = 'block';
+        if (lockPointer) game.controls.lock();
+      },
+      onPurchase: () => this.courier.updateCreditsHud()
+    });
     this.pawnPanelEl = document.getElementById('skydockPawn');
     this.pawnInventoryEl = document.getElementById('skydockPawnInventory');
     this.pawnValueEl = document.getElementById('skydockPawnValue');
@@ -218,7 +247,9 @@ class CityReactivity {
       if (!dialogueChoiceOpen) {
         const dockId = this.activeDock.id;
         const exitKey = this.dockExitKey(dockId);
-        if (controller.key_pressed_1) {
+        if (this.catalog.isOpen) {
+          this.catalog.update(controller);
+        } else if (controller.key_pressed_1) {
           this.handleDockRepair();
         } else if (controller.key_pressed_2) {
           this.handleDockFood();
@@ -231,7 +262,8 @@ class CityReactivity {
           const index = PARTS_FACTORY.upgrades.findIndex((_, idx) => controller[`key_pressed_${idx + 4}`]);
           if (index >= 0) this.buyPart(PARTS_FACTORY.upgrades[index]);
         } else if (controller.key_pressed_4) {
-          if (dockId === PAWN_SHOP.dockId) this.sellSalvage();
+          if (this.catalogMode(dockId)) this.openCatalog(dockId);
+          else if (dockId === PAWN_SHOP.dockId) this.sellSalvage();
           else if (dockId === SIGNAL_BROKER.dockId) this.buySignalIntel('area');
           else this.buyRadar();
         } else if (controller.key_pressed_5) {
@@ -244,8 +276,35 @@ class CityReactivity {
 
   dockExitKey(dockId) {
     if (dockId === PARTS_FACTORY.dockId) return 4 + PARTS_FACTORY.upgrades.length;
-    if (dockId === PAWN_SHOP.dockId) return 5;
+    if (dockId === PAWN_SHOP.dockId || this.catalogMode(dockId)) return 5;
     return dockId === CONTRACT_SCANNER.dockId || dockId === SIGNAL_BROKER.dockId ? 6 : 4;
+  }
+
+  catalogMode(dockId) {
+    if (dockId === SPINNER_DEALER_ID) return 'spinner';
+    if (dockId === LORE_TERMINAL.dockId) return 'lore';
+    return null;
+  }
+
+  openCatalog(dockId) {
+    if (!this.progress.data.commerceUnlocked) {
+      this.mapSystem.showToast('>> ATENDIMENTO LIBERADO APÓS A PRIMEIRA ENTREGA <<');
+      return;
+    }
+    if (this.catalogMode(dockId) === 'spinner') {
+      this.garage.open();
+      return;
+    }
+    this.dockOptionsEl.hidden = true;
+    this.capsuleSummaryEl.hidden = true;
+    this.catalog.open();
+  }
+
+  closeCatalog() {
+    this.catalog.close();
+    this.dockOptionsEl.hidden = false;
+    this.lastRenderedMenuSig = '';
+    this.renderDockMenuText();
   }
 
   openDockMenu(dockCfg) {
@@ -295,7 +354,7 @@ class CityReactivity {
     }
     this.renderCommerce(cfg, commerceUnlocked);
     if (this.capsuleSummaryEl) {
-      this.capsuleSummaryEl.hidden = !this.capsuleSummaryOpen;
+      this.capsuleSummaryEl.hidden = !!this.catalog.isOpen || !this.capsuleSummaryOpen;
       if (this.capsuleSummaryOpen) {
         this.capsuleSummaryEl.textContent = `TURNO · +${earned}₵ / −${spent}₵ · CAIXAS-PRETAS: ${turnSignals} · ${this.progress.saveErrorReported ? 'NESTA SESSÃO' : 'RETORNO REGISTRADO'}`;
       }
@@ -310,6 +369,13 @@ class CityReactivity {
   }
 
   renderCommerce(dock, unlocked) {
+    const catalogMode = this.catalogMode(dock.id);
+    this.dockCatalogOptionEl.hidden = !catalogMode;
+    if (catalogMode) {
+      this.dockCatalogLabelEl.textContent = catalogMode === 'lore' ? 'ABRIR TERMINAL DE LORE' : 'ABRIR GARAGEM';
+      this.dockCatalogStatusEl.textContent = unlocked ? '' : 'APÓS 1ª ENTREGA';
+    }
+
     const cloudline = dock.id === CONTRACT_SCANNER.dockId;
     this.dockScannerEl.hidden = !cloudline;
     if (cloudline) {
@@ -337,7 +403,7 @@ class CityReactivity {
     if (factory) {
       PARTS_FACTORY.upgrades.forEach((part, index) => {
         this.factoryRows[index].textContent = !unlocked ? 'BLOQUEADO'
-          : this.progress.hasEquipment(part.id) ? 'INSTALADA' : `${part.price}₵`;
+          : this.progress.hasEquipment(this.progress.partKey(part.id)) ? 'INSTALADA' : `${part.price}₵`;
       });
     }
 
@@ -382,11 +448,11 @@ class CityReactivity {
       this.mapSystem.showToast('>> FÁBRICA ABRE APÓS A PRIMEIRA ENTREGA <<');
       return;
     }
-    if (this.progress.hasEquipment(part.id)) {
+    if (this.progress.hasEquipment(this.progress.partKey(part.id))) {
       this.mapSystem.showToast(`>> ${part.name} JÁ INSTALADA <<`);
       return;
     }
-    if (!this.progress.buy(part)) {
+    if (!this.progress.buy({ ...part, id: this.progress.partKey(part.id) })) {
       this.mapSystem.showToast(`>> CRÉDITOS INSUFICIENTES (${part.price}₵) <<`);
       return;
     }
@@ -512,6 +578,7 @@ class CityReactivity {
 
   closeDockMenu() {
     this.activeDock = null;
+    this.closeCatalog();
     if (this.dockPanelEl) {
       this.dockPanelEl.style.display = 'none';
     }

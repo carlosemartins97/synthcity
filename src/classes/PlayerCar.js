@@ -1,3 +1,6 @@
+import { buildSpinnerModel } from './SpinnerModels.js';
+import { getSpinner, getSpinnerTurbo, TURBO_DRAIN_PER_SECOND } from '../data/spinner_vehicles.js';
+import { getSpinnerLoadout } from '../data/spinner_cosmetics.js';
 import { PARTS_FACTORY } from '../data/commerce.js';
 import {
   Mesh,
@@ -13,6 +16,7 @@ import {
   Points,
   PointsMaterial,
   MeshBasicMaterial,
+  MeshPhongMaterial,
   ShaderMaterial,
   AdditiveBlending,
   DoubleSide,
@@ -63,7 +67,7 @@ class PlayerCar {
     // turbo (nitro) settings
     this.turbo = 100;
     this.turboMax = 100;
-    this.turboDrainRate = 33; // energy units per second
+    this.turboDrainRate = TURBO_DRAIN_PER_SECOND; // energy units per second
     this.turboRechargeRate = 19.2;
     this.impactDamageMultiplier = 1;
     this.turboCooldown = false;
@@ -122,6 +126,8 @@ class PlayerCar {
 
     // hud elements
     this.hudModeEl = document.getElementById('hudMode');
+    this.hudSpinnerEl = document.getElementById('hudSpinner');
+    this.hudSpinnerDetails = document.getElementById('hudSpinnerDetails');
     this.hudCamEl = document.getElementById('hudCam');
     this.hudSpeedEl = document.getElementById('hudSpeed');
     this.hudMaxSpeedEl = document.getElementById('hudMaxSpeed');
@@ -144,6 +150,8 @@ class PlayerCar {
 
     // audio
 
+    this.soundEngine = null;
+    this.enginePitch = 1;
     this.soundWind = null;
     this.soundStress = null;
     this.soundChimeUp = null;
@@ -154,12 +162,19 @@ class PlayerCar {
 
     this.car = new Mesh(
       window.game.assets.getModel('spinner'),
-      [window.game.assets.getMaterial('spinner_interior'), window.game.assets.getMaterial('spinner_exterior')]
+      [window.game.assets.getMaterial('spinner_interior'), window.game.assets.getMaterial('spinner_exterior').clone()]
     );
     const windowsMat = window.game.settings.windshieldShader == 'advanced'
       ? window.game.assets.getMaterial('spinner_windows_advanced')
       : window.game.assets.getMaterial('spinner_windows_simple');
     this.car_windows = new Mesh(window.game.assets.getModel('spinner_windows'), windowsMat);
+    this.spinnerModels = {
+      courier: {
+        body: this.car.geometry, canopy: this.car_windows.geometry, materials: this.car.material,
+        windowMaterial: windowsMat, thrusters: [[-1.42, -0.36, -2.95], [0.16, -0.36, -2.95]]
+      }
+    };
+    this.vehicle = getSpinner('courier');
     if (this.car) this.scene.add(this.car);
     if (this.car_windows) this.scene.add(this.car_windows);
 
@@ -284,6 +299,7 @@ class PlayerCar {
 
   update(delta = 1 / 60) {
     const elapsed = Math.min(delta, 0.1);
+    if (this.controller.key_pressed_i) this.hudSpinnerDetails.hidden = !this.hudSpinnerDetails.hidden;
 
     /*--- CAMERA MODE TOGGLE (V / C) ---*/
 
@@ -772,6 +788,11 @@ class PlayerCar {
       ? window.game.getSfxGain()
       : 1;
 
+    if (this.soundEngine) {
+      const throttle = Math.min(1, speedLen / this.manual_max_speed);
+      const targetPitch = this.enginePitch * (this.turboActive ? 1.24 : 1 + throttle * 0.12);
+      if (Math.abs(targetPitch - this.soundEngine.playbackRate) > 0.009) this.soundEngine.setPlaybackRate(targetPitch);
+    }
     if (this.soundWind) {
       const windVol = (this.turboActive
         ? 1.0
@@ -959,7 +980,7 @@ class PlayerCar {
     if (now - this.lastDamageTime > 450) {
       this.lastDamageTime = now;
       const dmg = Math.round(this.clamp(5 + moveLen * 8, 5, 18));
-      this.hull = Math.max(0, this.hull - dmg * this.impactDamageMultiplier);
+      this.hull = Math.max(0, this.hull - dmg * this.impactDamageMultiplier * this.vehicle.impact);
       this.spawnSparks(this.body.position, 24);
 
       if (this.hull <= 15 && !this.hullCriticalNotified) {
@@ -1041,12 +1062,66 @@ class PlayerCar {
     }
   }
 
+  getSpinnerModel(id) {
+    const key = getSpinner(id).id;
+    if (!this.spinnerModels[key]) {
+      const variant = buildSpinnerModel(key);
+      this.spinnerModels[key] = {
+        ...variant,
+        materials: [
+          new MeshPhongMaterial({ color: variant.trim, shininess: 26 }),
+          new MeshPhongMaterial({ color: 0xffffff, shininess: 25 })
+        ],
+        windowMaterial: new MeshPhongMaterial({ color: 0x294664, shininess: 80, transparent: true, opacity: 0.72 })
+      };
+    }
+    return this.spinnerModels[key];
+  }
+
+  applySpinnerBuild(progress) {
+    this.vehicle = getSpinner(progress.data.activeSpinner);
+    const model = this.getSpinnerModel(this.vehicle.id);
+    this.car.geometry = model.body;
+    this.car.material = model.materials;
+    this.car_windows.geometry = model.canopy;
+    this.car_windows.material = model.windowMaterial;
+    this.thrusterLeft.position.fromArray(model.thrusters[0]);
+    this.thrusterRight.position.fromArray(model.thrusters[1]);
+    this.manual_max_speed = this.vehicle.cruise;
+    this.manual_accel = this.vehicle.acceleration;
+    this.manual_turn_accel = this.vehicle.steering;
+    this.manual_drag = this.vehicle.drag;
+    this.turboMultiplier = this.vehicle.boost / this.vehicle.cruise;
+    this.walk_speed = this.vehicle.autoCruise;
+    this.run_speed = this.vehicle.autoRun;
+    this.move_accel = this.vehicle.autoAcceleration;
+    this.applyPartUpgrades(progress);
+    const build = progress.spinnerBuild();
+    this.applySpinnerCosmetics(build.equipped, build.colors);
+  }
+
+  applySpinnerCosmetics(equipped, colors) {
+    const { neon, skin, engine } = getSpinnerLoadout(equipped, colors);
+    this.colorCyan.setHex(neon.cruise);
+    this.colorTurbo.setHex(neon.boost);
+    this.car.material[1].color.setHex(skin.paint);
+    this.car.material[1].shininess = skin.gloss;
+    this.enginePitch = engine.pitch;
+    this.soundEngine?.setPlaybackRate(this.enginePitch);
+  }
+
   applyPartUpgrades(progress) {
     const [capacity, recharge, armor] = PARTS_FACTORY.upgrades;
     const chargeRatio = this.turbo / this.turboMax;
-    this.turboMax = 100 * (progress.hasEquipment(capacity.id) ? capacity.multiplier : 1);
-    this.turboRechargeRate = 19.2 * (progress.hasEquipment(recharge.id) ? recharge.multiplier : 1);
-    this.impactDamageMultiplier = progress.hasEquipment(armor.id) ? armor.multiplier : 1;
+    const turbo = getSpinnerTurbo(this.vehicle, progress, capacity, recharge);
+    this.turboMax = turbo.capacity;
+    this.turboRechargeRate = turbo.recharge;
+    this.impactDamageMultiplier = progress.hasEquipment(progress.partKey(armor.id)) ? armor.multiplier : 1;
+    const topCruise = Math.round(this.vehicle.cruise * 100);
+    const topBoost = Math.round(this.vehicle.boost * 100);
+    const seconds = (this.turboMax / this.turboDrainRate).toFixed(1).replace('.', ',');
+    this.hudSpinnerEl.textContent = this.vehicle.name.toUpperCase();
+    this.hudSpinnerDetails.textContent = `CRUZEIRO ${topCruise} · TURBO ${topBoost} · CARGA ${seconds}S`;
     this.turbo = this.turboMax * chargeRatio;
   }
 

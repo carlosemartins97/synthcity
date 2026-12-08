@@ -129,9 +129,9 @@ Inspirado em **Cloudpunk**, o modo de entregas traz narrativa pelo rádio com le
 
 ## 7. Sky-Docks Fixos, Sinais Ocultos & Cidade Reativa
 
-- **5 Sky-Docks Fixos nos Terraços (`[H]`):**
+- **6 Sky-Docks Fixos nos Terraços (`[H]`):**
   - Posicionados fora das avenidas em prédios baixos dedicados (`52m`, abaixo do teto de `85m`), com vizinhança 100% fixa/determinística e visual detalhado de lojinha cyberpunk (placas neon exclusivas, vitrine iluminada, lanternas, máquina de bebidas e heliponto pintado):
-    - `SKY-DOCK CENTRAL` (*NEON CORE*), `EMERALD SKY-CAFE` (*EMERALD SPIRE*), `CRIMSON NOODLE BAR` (*CRIMSON SECTOR*) e `VIOLET GARAGE` e `FÁBRICA DE PEÇAS` (*VIOLET INDUSTRIAL*).
+    - `SKY-DOCK CENTRAL` e `CONCESSIONÁRIA DE SPINNERS` (*NEON CORE*), `EMERALD SKY-CAFE` (*EMERALD SPIRE*), `CRIMSON NOODLE BAR` (*CRIMSON SECTOR*) e `VIOLET GARAGE` e `FÁBRICA DE PEÇAS` (*VIOLET INDUSTRIAL*).
   - Ao desacelerar/pairar sobre o heliponto, abre o painel centralizado:
     - **`[1]`** Reparar Casco 100% + Turbo (`40₵`, ou cortesia se estiver com casco cheio/sem créditos).
     - **`[2]`** Comprar comida/bebida local (`25₵`) → ativa **⚡ OVERCLOCK** (recarga +40% e menor consumo de turbo por 3 minutos) + diálogo exclusivo da `NORA-7`.
@@ -160,3 +160,10 @@ Inspirado em **Cloudpunk**, o modo de entregas traz narrativa pelo rádio com le
 - **Salvamento:** siga um S.O.S. até a carga e aproxime-se do contêiner a cerca de **52 m de altitude**, antes de o sinal expirar. Cada resgate rende **250₵** e **2 sucatas**. A cada três resgates, o jogador também recupera uma **cópia de registro**. O inventário é salvo junto com o crédito.
 - **Penhor:** depois da primeira entrega, paire sobre o **Crimson Noodle Bar** e pressione `4` para vender o lote por **35₵ por sucata** e **60₵ por cópia**. O painel mostra o total antes da venda. As Caixas-Pretas permanecem na coleção. Use `5` para sair.
 - **Fábrica de Peças:** o heliponto próprio fica no **Violet Industrial**. Depois da primeira entrega, use `4` para comprar a **Célula de Turbo** (**450₵**, +30% de autonomia), `5` para **Recarga Rápida** (**500₵**, +25% na taxa de recarga) e `6` para **Blindagem** (**550₵**, −25% de dano de colisão). As peças equipam na hora e permanecem instaladas ao voltar pela Cápsula. Use `7` para sair.
+
+## 11. Concessionária de Spinners e Terminal de Lore
+
+- **Garagem da Concessionária:** encontre o Sky-Dock magenta no **Neon Core** e pressione `4` ao pairar no heliponto. Compare os seis modelos na aba Spinners. O catálogo vai do **Courier** de fábrica ao **Zenith**, com **Interceptor** (3.200₵), **Kestrel** (4.600₵), **Aegis** (6.400₵), **Specter** (8.500₵) e **Zenith** (11.000₵). Os carros de categoria superior ganham velocidade, aceleração, proteção e autonomia. A ficha compara os limites manuais na escala do HUD, usando as peças instaladas em cada modelo.
+- **Personalização:** em Visual, escolha pintura e neon. As opções **Pintura sob medida** e **Neon sob medida** liberam cores livres e permitem aplicar novas cores sem outro débito. Na aba Áudio, ouça o motor em marcha lenta e sob turbo. Cosméticos adquiridos ficam disponíveis para ambos os spinners, que mantêm conjuntos equipados separados. As peças da Fábrica são compradas para o spinner atualmente em uso.
+- **Inspeção e voo:** arraste a prévia para girar, use a roda do mouse para aproximar e alterne o modo noturno para ver a cor do turbo. Volte ao voo pelo botão ou com `Esc`. Se necessário, clique na tela para retomar o controle. Em voo, use `V` para ver a carroceria e `I` para abrir ou fechar o diagnóstico do spinner.
+- **Terminal de Lore:** fica no **Emerald Sky-Cafe** e abre após a primeira entrega. Pressione `4` no heliponto, depois use `1` e `2` para navegar pelas oito Caixas-Pretas. Para uma Caixa já coletada, pressione `3` para decodificar a memória por **90₵**. O texto integral fica disponível para reler no Terminal sempre que voltar. Use `4` para sair do catálogo.

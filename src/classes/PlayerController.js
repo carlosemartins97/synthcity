@@ -36,6 +36,7 @@ class PlayerController {
 		this.key_pressed_n = false;
 		this.key_pressed_b = false;
 		this.key_pressed_l = false;
+		this.key_pressed_i = false;
     this.key_pressed_right_bracket = false;
 		this.key_pressed_left_bracket = false;
     this.key_pressed_p = false;
@@ -80,6 +81,7 @@ class PlayerController {
 		this.key_pressed_n = false;
 		this.key_pressed_b = false;
 		this.key_pressed_l = false;
+		this.key_pressed_i = false;
     this.key_pressed_right_bracket = false;
 		this.key_pressed_left_bracket = false;
     this.key_pressed_p = false;
@@ -219,6 +221,9 @@ class PlayerController {
 				case 'KeyL': //l to toggle spinner headlights
 					if (!event.repeat) this.key_pressed_l = true;
 					break;
+        case 'KeyI':
+          if (!event.repeat) this.key_pressed_i = true;
+          break;
         case 'Space': //space
 					event.preventDefault();
 					if (!event.repeat) this.key_pressed_space = true;

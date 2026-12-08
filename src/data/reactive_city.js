@@ -2,6 +2,7 @@
 // Contextual NORA-7 Reactions, and Synth FM 104.9 Live City Bulletins (pt-BR)
 // All voice lines follow the exact { id, speaker, text } schema for scripts/generate_voices.py
 
+import { SPINNER_DEALER_ID } from './spinner_cosmetics.js';
 import { PARTS_FACTORY } from './commerce.js';
 
 export const SKY_DOCKS = [
@@ -105,6 +106,23 @@ export const SKY_DOCKS = [
     foodPrice: 25,
     repairPrice: 40,
     industrial: true
+  },
+  {
+    id: SPINNER_DEALER_ID,
+    name: 'CONCESSIONÁRIA DE SPINNERS',
+    subtitle: 'GALERIA DE CUSTOMIZAÇÃO',
+    district: 'neon_core',
+    gx: -5,
+    gz: -4,
+    x: -5 * 152 + 64,
+    y: 52.5,
+    z: -4 * 152 + 64,
+    colorHex: 0xf478ff,
+    cssColor: '#f478ff',
+    foodName: 'TÔNICO DA GALERIA',
+    foodPrice: 25,
+    repairPrice: 40,
+    showroom: true
   }
 ];
 

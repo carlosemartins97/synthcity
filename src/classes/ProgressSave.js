@@ -1,3 +1,4 @@
+import { getSpinner } from '../data/spinner_vehicles.js';
 import { HIDDEN_SIGNALS } from '../data/reactive_city.js';
 
 const SAVE_KEY = 'synthcity_progress_v1';
@@ -15,6 +16,10 @@ export class ProgressSave {
       turnSignals: 0,
       collectedIds: [],
       equipment: [],
+      equippedCosmetics: {},
+      activeSpinner: 'courier',
+      spinnerBuilds: {},
+      decodedMemories: [],
       commerceUnlocked: false,
       checkpoint: null,
       sideContract: null,
@@ -77,6 +82,42 @@ export class ProgressSave {
   buy(item) {
     if (!this.data.commerceUnlocked || this.hasEquipment(item.id)) return false;
     return this.commit({ equipment: [...this.data.equipment, item.id] }, -item.price);
+  }
+
+  spinnerBuild(id = this.data.activeSpinner) {
+    const build = this.data.spinnerBuilds[id] || {};
+    return {
+      equipped: build.equipped || (id === 'courier' ? this.data.equippedCosmetics : {}),
+      colors: build.colors || {}
+    };
+  }
+
+  partKey(partId, vehicleId = this.data.activeSpinner) {
+    return vehicleId === 'courier' ? partId : `${vehicleId}:${partId}`;
+  }
+
+  selectSpinner(id) {
+    const vehicle = getSpinner(id);
+    if (!this.data.commerceUnlocked || vehicle.id !== id) return false;
+    const owned = !vehicle.price || this.hasEquipment(id);
+    return this.commit({
+      activeSpinner: id,
+      equipment: owned ? this.data.equipment : [...this.data.equipment, id]
+    }, owned ? 0 : -vehicle.price);
+  }
+
+  equipCosmetic(item, colors) {
+    if (!this.data.commerceUnlocked) return false;
+    const id = this.data.activeSpinner;
+    const build = this.spinnerBuild(id);
+    const owned = !item.price || this.hasEquipment(item.id);
+    return this.commit({
+      equipment: owned ? this.data.equipment : [...this.data.equipment, item.id],
+      spinnerBuilds: {
+        ...this.data.spinnerBuilds,
+        [id]: { equipped: { ...build.equipped, [item.category]: item.id }, colors }
+      }
+    }, owned ? 0 : -item.price);
   }
 
   hasEquipment(id) {
