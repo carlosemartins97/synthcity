@@ -33,6 +33,7 @@ Registro das melhorias planejadas e implementadas neste fork para tornar o **Syn
 - [x] **Rádio Aprimorado & Menu de Configurações de Áudio (`Esc`):** 3 estações temáticas (`ALL MIX`, `NIGHT DRIVE`, `CHILL WAVE`), equalizador neon animado e **Audio Mixer ao vivo** salvo em `localStorage` com sliders independentes para **Geral (Master)**, **Rádio/Música**, **Vozes/Falas** e **Efeitos/Clima**, além de `[MUTE ALL]` e `[RESET PADRÃO]`.
 - [x] **Dev Experience (DX) & Deploy:** `UpdateIndexHtmlPlugin` no Webpack atualizando `index.html` automaticamente a cada build, script `npm run dev` com `--watch` e `vercel.json` pronto para deploy estático gratuito.
 - [x] **Cidade Viva & Metrópole Finita (`6km × 6km`, Seed `#9746`):** 4 Distritos geometricamente delimitados e desenhados com bordas/rótulos no Mapa Geral (`M`) (`NEON CORE`, `EMERALD SPIRE`, `CRIMSON SECTOR`, `VIOLET INDUSTRIAL`), limite de espaço aéreo, rios de luz no tráfego, arcos neon nas *Skyways*, dirigíveis publicitários, perseguições policiais aéreas e eventos de **Carga Perdida (S.O.S.)**.
+- [x] **Grandes Boulevards Expressos (`152m`) + Tráfego em Mão Dupla:** cruz expressa central + anel viário ao redor do `NEON CORE` com múltiplas faixas indo e voltando, divisores holográficos, mega arcos neon, destaque no mapa (`M`) e prioridade no GPS A\*.
 - [x] **Documentação de Gameplay:** atualizado [GAMEPLAY.md](./GAMEPLAY.md) com tabela completa de controles e mecânicas.
 
 ---

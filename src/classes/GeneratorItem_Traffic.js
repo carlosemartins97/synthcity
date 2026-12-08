@@ -5,6 +5,13 @@ import {
   MeshBasicMaterial
 } from 'three';
 
+import {
+  isBlockInsideCity,
+  isBoulevardBlock,
+  isBoulevardX,
+  isBoulevardZ
+} from '../data/districts.js';
+
 // Shared lightweight geometries/materials for Blade Runner rivers-of-light traffic trails
 let sharedTailGeo = null;
 let sharedHeadGeo = null;
@@ -39,9 +46,63 @@ class GeneratorItem_Traffic {
     this.z = z;
 
     this.roadWidth = window.game.roadWidth;
+    this.cityBlockSize = window.game.cityBlockSize;
+    const cellSize = this.cityBlockSize + this.roadWidth;
+    const gx = Math.round(this.x / cellSize);
+    const gz = Math.round(this.z / cellSize);
 
     this.cars = [];
 
+    if (!isBlockInsideCity(gx, gz)) {
+      return;
+    }
+
+    // Grand Express Boulevard: organized 2-way multi-lane rivers of flying cars!
+    if (isBoulevardBlock(gx, gz)) {
+      const centerX = this.x + this.cityBlockSize * 0.5;
+      const centerZ = this.z + this.cityBlockSize * 0.5;
+      const nsAlts = [34, 52, 72];
+      const ewAlts = [42, 62, 82];
+
+      if (isBoulevardX(gx)) {
+        // Northbound (+Z, dir 3) on right side, Southbound (-Z, dir 2) on left side
+        const laneOffsets = [20, 38];
+        for (let l = 0; l < laneOffsets.length; l++) {
+          const alt = nsAlts[(l + Math.abs(gz)) % nsAlts.length];
+          this.cars.push(new Car(3, centerX - laneOffsets[l], centerZ + (Math.random() - 0.5) * 90, {
+            alt,
+            speed: 2.1 + l * 0.45,
+            isExpress: true
+          }));
+          this.cars.push(new Car(2, centerX + laneOffsets[l], centerZ + (Math.random() - 0.5) * 90, {
+            alt,
+            speed: 2.1 + l * 0.45,
+            isExpress: true
+          }));
+        }
+      }
+
+      if (isBoulevardZ(gz)) {
+        // Eastbound (-X, dir 1) & Westbound (+X, dir 0) in opposing parallel lanes
+        const laneOffsets = [20, 38];
+        for (let l = 0; l < laneOffsets.length; l++) {
+          const alt = ewAlts[(l + Math.abs(gx)) % ewAlts.length];
+          this.cars.push(new Car(0, centerX + (Math.random() - 0.5) * 90, centerZ - laneOffsets[l], {
+            alt,
+            speed: 2.1 + l * 0.45,
+            isExpress: true
+          }));
+          this.cars.push(new Car(1, centerX + (Math.random() - 0.5) * 90, centerZ + laneOffsets[l], {
+            alt,
+            speed: 2.1 + l * 0.45,
+            isExpress: true
+          }));
+        }
+      }
+      return;
+    }
+
+    // Standard secondary avenue traffic
     for (let j=0; j<3; j++) {
       for (let k=0; k<(Math.floor(Math.random()*3)); k++) 
         this.cars.push( new Car(j, this.x-this.roadWidth/2, this.z-this.roadWidth/2) );
@@ -61,19 +122,20 @@ class GeneratorItem_Traffic {
 }
 
 class Car {
-  constructor(dir, spawn_x, spawn_z) {
+  constructor(dir, spawn_x, spawn_z, opts = null) {
 
-    this.dir = dir; // 0, 1, 2, 3
+    this.dir = dir; // 0 (+X), 1 (-X), 2 (-Z), 3 (+Z)
 
     this.spawn_x = spawn_x;
     this.spawn_z = spawn_z;
 
     this.x = spawn_x;
     this.z = spawn_z;
-    this.alt = 0;
+    this.alt = (opts && opts.alt !== undefined) ? opts.alt : 0;
     this.alt_offset = 0;
-    this.speed = 1.2;
+    this.speed = (opts && opts.speed !== undefined) ? opts.speed : 1.2;
     this.speed_factor = 1;
+    this.isExpress = !!(opts && opts.isExpress);
     this.v = new Vector2();
 
     // create mesh
@@ -97,41 +159,51 @@ class Car {
 
     window.game.scene.add( this.mesh );
 
-    // east
+    // +X (west on map)
     if (this.dir==0) {
       this.v.set(this.speed, 0);
-      this.alt = 20;
+      if (!this.isExpress) {
+        this.alt = 20;
+        this.x -= Math.floor(Math.random()*20)*4;
+      }
       this.mesh.rotateY(Math.PI/2);
-      this.x -= Math.floor(Math.random()*20)*4;
     }
-    // west
+    // -X (east on map)
     if (this.dir==1) {
       this.v.set(-this.speed, 0);
-      this.alt = 60;
+      if (!this.isExpress) {
+        this.alt = 60;
+        this.x -= Math.floor(Math.random()*20)*4;
+      }
       this.mesh.rotateY(-Math.PI/2);
-      this.x -= Math.floor(Math.random()*20)*4;
     }
-    // north
+    // -Z (south on map)
     if (this.dir==2) {
       this.v.set(0, -this.speed);
-      this.alt = 40;
+      if (!this.isExpress) {
+        this.alt = 40;
+        this.mesh.position.z = this.mesh.position.z-(Math.random()*2);
+        this.z -= Math.floor(Math.random()*20)*4;
+      }
       this.mesh.rotateY(Math.PI);
-      this.mesh.position.z = this.mesh.position.z-(Math.random()*2);
-      this.z -= Math.floor(Math.random()*20)*4;
     }
-    // south
+    // +Z (north on map)
     if (this.dir==3) {
       this.v.set(0, this.speed);
-      this.alt = 80;
-      this.mesh.position.z = this.mesh.position.z-(Math.random()*2);
-      this.z -= Math.floor(Math.random()*20)*4;
+      if (!this.isExpress) {
+        this.alt = 80;
+        this.mesh.position.z = this.mesh.position.z-(Math.random()*2);
+        this.z -= Math.floor(Math.random()*20)*4;
+      }
     }
 
-    // adjust alt
-    if (Math.random()<0.5) this.alt_offset = 200;
-    if (Math.random()<0.2) {
-      this.alt_offset = 400;
-      this.speed_factor = 2;
+    // adjust alt (only for secondary traffic; express lanes stay on clean layered decks)
+    if (!this.isExpress) {
+      if (Math.random()<0.5) this.alt_offset = 200;
+      if (Math.random()<0.2) {
+        this.alt_offset = 400;
+        this.speed_factor = 2;
+      }
     }
 
   }

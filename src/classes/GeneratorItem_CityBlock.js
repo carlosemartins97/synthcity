@@ -1,19 +1,35 @@
 import {
   Mesh,
   TorusGeometry,
+  BoxGeometry,
   MeshBasicMaterial
 } from 'three';
 
 import { GeneratorUtils } from './GeneratorUtils.js';
-import { getDistrictAt, isBlockInsideCity } from '../data/districts.js';
+import {
+  getDistrictAt,
+  isBlockInsideCity,
+  isBoulevardBlock,
+  isBoulevardX,
+  isBoulevardZ
+} from '../data/districts.js';
 
-// Shared geometry & per-district materials for Skyway neon signage arches
+// Shared geometry & per-district materials for Skyway & Grand Boulevard neon signage arches
 let sharedSkywayArchGeo = null;
+let sharedMegaArchGeo = null;
+let sharedLaneDashGeo = null;
 const skywayArchMaterials = {};
+const laneDividerMaterials = {};
 
 function getSkywayArchAssets(district) {
   if (!sharedSkywayArchGeo) {
     sharedSkywayArchGeo = new TorusGeometry(13.2, 0.32, 6, 20, Math.PI);
+  }
+  if (!sharedMegaArchGeo) {
+    sharedMegaArchGeo = new TorusGeometry(54, 0.58, 6, 28, Math.PI);
+  }
+  if (!sharedLaneDashGeo) {
+    sharedLaneDashGeo = new BoxGeometry(0.7, 0.28, 22);
   }
   if (!skywayArchMaterials[district.id]) {
     skywayArchMaterials[district.id] = new MeshBasicMaterial({
@@ -23,7 +39,21 @@ function getSkywayArchAssets(district) {
       depthWrite: false
     });
   }
-  return { geo: sharedSkywayArchGeo, mat: skywayArchMaterials[district.id] };
+  if (!laneDividerMaterials[district.id]) {
+    laneDividerMaterials[district.id] = new MeshBasicMaterial({
+      color: district.secondaryHex,
+      transparent: true,
+      opacity: 0.48,
+      depthWrite: false
+    });
+  }
+  return {
+    geo: sharedSkywayArchGeo,
+    megaGeo: sharedMegaArchGeo,
+    dashGeo: sharedLaneDashGeo,
+    mat: skywayArchMaterials[district.id],
+    dashMat: laneDividerMaterials[district.id]
+  };
 }
 
 class GeneratorItem_CityBlock {
@@ -48,6 +78,56 @@ class GeneratorItem_CityBlock {
     const gxInit = Math.round(this.x / cellStepInit);
     const gzInit = Math.round(this.z / cellStepInit);
     if (!isBlockInsideCity(gxInit, gzInit)) {
+      return;
+    }
+
+    // Grand Express Boulevard: keep block completely free of buildings & add wide neon arches + lane dividers!
+    if (isBoulevardBlock(gxInit, gzInit)) {
+      const district = getDistrictAt(this.x + this.cityBlockSize * 0.5, this.z + this.cityBlockSize * 0.5);
+      const { megaGeo, dashGeo, mat, dashMat } = getSkywayArchAssets(district);
+
+      // Ground plane
+      let groundMesh = new Mesh(window.game.assets.getModel('ground'), window.game.assets.getMaterial('ground'));
+      groundMesh.rotateX(-Math.PI / 2);
+      groundMesh.position.set(this.x + (this.cityBlockSize / 2), 0, this.z + (this.cityBlockSize / 2));
+      this.meshes.push(groundMesh);
+
+      const bX = isBoulevardX(gxInit);
+      const bZ = isBoulevardZ(gzInit);
+      const centerX = this.x + this.cityBlockSize * 0.5;
+      const centerZ = this.z + this.cityBlockSize * 0.5;
+
+      // Wide neon Grand Boulevard arches + floating holographic 2-way center lane dividers (skip exact cross intersections)
+      if (bX && !bZ) {
+        if (Math.abs(gzInit) % 2 === 1) {
+          const arch = new Mesh(megaGeo, mat);
+          arch.position.set(centerX, 34, centerZ);
+          this.meshes.push(arch);
+        }
+        // Two floating holographic center-divider dashes separating northbound & southbound lanes
+        for (let d = -1; d <= 1; d += 2) {
+          const dash = new Mesh(dashGeo, dashMat);
+          dash.position.set(centerX, 46, centerZ + d * 36);
+          this.meshes.push(dash);
+        }
+      } else if (bZ && !bX) {
+        if (Math.abs(gxInit) % 2 === 1) {
+          const arch = new Mesh(megaGeo, mat);
+          arch.position.set(centerX, 34, centerZ);
+          arch.rotateY(Math.PI / 2);
+          this.meshes.push(arch);
+        }
+        for (let d = -1; d <= 1; d += 2) {
+          const dash = new Mesh(dashGeo, dashMat);
+          dash.position.set(centerX + d * 36, 46, centerZ);
+          dash.rotateY(Math.PI / 2);
+          this.meshes.push(dash);
+        }
+      }
+
+      for (var i = 0; i < this.meshes.length; i++) {
+        window.game.scene.add(this.meshes[i]);
+      }
       return;
     }
 

@@ -122,6 +122,7 @@ Inspirado em **Cloudpunk**, o modo de entregas traz narrativa pelo rádio com le
   - **VIOLET INDUSTRIAL** (Sul/Oeste — Roxo & Laranja)
   - Ao cruzar de um bairro para outro, a névoa, as luzes urbanas e os arcos neon mudam suavemente de cor, com aviso no topo e identificação no HUD (`SECTOR`) e bordas tracejadas no Mapa Geral (`M`).
 - **Vida Visual:**
+  - **Grandes Boulevards Expressos (`152m` de largura):** cruz central + anel viário ao redor do `NEON CORE` livres de prédios, com **tráfego em mão dupla** (múltiplas faixas indo e voltando com rios de luz vermelhos e ciano), **faixas holográficas centrais**, **mega arcos neon** na cor do distrito e **prioridade no GPS A\***!
   - **Rios de Luz no Tráfego:** carros voadores deixam rastros vermelhos (traseiros) e ciano/brancos (faróis) pelas avenidas.
   - **Arcos de Sinalização nas *Skyways*:** portais neon marcando as grandes avenidas arteriais na cor do distrito.
   - **Dirigíveis Publicitários (*Blimps*):** dirigíveis gigantes com painéis neon e holofotes varrendo o horizonte.

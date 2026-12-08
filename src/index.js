@@ -118,16 +118,16 @@ class Game {
   }
 
   loadAudioSettings() {
-    const defaults = { master: 1.0, radio: 1.0, voices: 1.0, sfx: 1.0, muted: false };
+    const defaults = { master: 0.5, radio: 0.5, voices: 0.5, sfx: 0.5, muted: false };
     try {
-      const raw = window.localStorage.getItem('synthcity_audio_v1');
+      const raw = window.localStorage.getItem('synthcity_audio_v2');
       if (!raw) return defaults;
       const parsed = JSON.parse(raw);
       return {
-        master: typeof parsed.master === 'number' ? Math.max(0, Math.min(1, parsed.master)) : 1.0,
-        radio: typeof parsed.radio === 'number' ? Math.max(0, Math.min(1, parsed.radio)) : 1.0,
-        voices: typeof parsed.voices === 'number' ? Math.max(0, Math.min(1, parsed.voices)) : 1.0,
-        sfx: typeof parsed.sfx === 'number' ? Math.max(0, Math.min(1, parsed.sfx)) : 1.0,
+        master: typeof parsed.master === 'number' ? Math.max(0, Math.min(1, parsed.master)) : 0.5,
+        radio: typeof parsed.radio === 'number' ? Math.max(0, Math.min(1, parsed.radio)) : 0.5,
+        voices: typeof parsed.voices === 'number' ? Math.max(0, Math.min(1, parsed.voices)) : 0.5,
+        sfx: typeof parsed.sfx === 'number' ? Math.max(0, Math.min(1, parsed.sfx)) : 0.5,
         muted: !!parsed.muted
       };
     } catch (e) {
@@ -137,7 +137,7 @@ class Game {
 
   saveAudioSettings() {
     try {
-      window.localStorage.setItem('synthcity_audio_v1', JSON.stringify(this.audioSettings));
+      window.localStorage.setItem('synthcity_audio_v2', JSON.stringify(this.audioSettings));
     } catch (e) {}
   }
 
@@ -169,7 +169,7 @@ class Game {
   }
 
   resetAudioSettings() {
-    this.audioSettings = { master: 1.0, radio: 1.0, voices: 1.0, sfx: 1.0, muted: false };
+    this.audioSettings = { master: 0.5, radio: 0.5, voices: 0.5, sfx: 0.5, muted: false };
     this.saveAudioSettings();
     this.applyAudioSettings();
   }

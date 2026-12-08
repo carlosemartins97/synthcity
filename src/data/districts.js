@@ -6,6 +6,28 @@ export const CITY_HALF_BLOCKS = 20;                    // blocks gx, gz in [-20,
 export const CITY_HALF_SIZE = CITY_HALF_BLOCKS * 152;  // 3040m from center (6.08km total width)
 export const CORE_HALF_SIZE = 7 * 152;                 // 1064m central Neon Core (2.1km x 2.1km)
 
+// Grand Express Boulevards (wide 152m building-free skyway corridors with 2-way traffic & mega arches)
+// Central cross (0) + Neon Core ring beltway (-8, 7)
+export const BOULEVARD_X_INDICES = new Set([-8, 0, 7]);
+export const BOULEVARD_Z_INDICES = new Set([-8, 0, 7]);
+
+export function isBoulevardX(gx) {
+  return BOULEVARD_X_INDICES.has(gx);
+}
+
+export function isBoulevardZ(gz) {
+  return BOULEVARD_Z_INDICES.has(gz);
+}
+
+export function isBoulevardBlock(gx, gz) {
+  return BOULEVARD_X_INDICES.has(gx) || BOULEVARD_Z_INDICES.has(gz);
+}
+
+export function isBoulevardIntersection(ix, iz) {
+  return BOULEVARD_X_INDICES.has(ix) || BOULEVARD_X_INDICES.has(ix - 1) ||
+         BOULEVARD_Z_INDICES.has(iz) || BOULEVARD_Z_INDICES.has(iz - 1);
+}
+
 export const DISTRICTS = {
   neon_core: {
     id: 'neon_core',

@@ -12,6 +12,10 @@ import { GeneratorUtils } from './GeneratorUtils.js';
 import {
   getDistrictAt,
   isBlockInsideCity,
+  isBoulevardBlock,
+  isBoulevardX,
+  isBoulevardZ,
+  isBoulevardIntersection,
   CITY_HALF_BLOCKS,
   CITY_HALF_SIZE,
   DISTRICT_ZONES
@@ -328,6 +332,13 @@ class MapSystem {
     let info = this.cellCache.get(key);
     if (info) return info;
 
+    if (isBoulevardBlock(gx, gz)) {
+      info = { type: 'boulevard', bX: isBoulevardX(gx), bZ: isBoulevardZ(gz) };
+      if (this.cellCache.size >= this.maxCacheSize) this.cellCache.clear();
+      this.cellCache.set(key, info);
+      return info;
+    }
+
     const wx = gx * this.cellSize;
     const wz = gz * this.cellSize;
     const typeNoise = this.utils.fixNoise(this.noise.noise(wx * this.noiseFactor, wz * this.noiseFactor));
@@ -362,8 +373,32 @@ class MapSystem {
   }
 
   // Draw a clean architectural blueprint footprint for a city block
-  drawBlockFootprint(ctx, sx, sy, blockPx, type, detailed) {
+  drawBlockFootprint(ctx, sx, sy, blockPx, cell, detailed) {
+    const type = cell.type;
     if (type === 'plaza') return; // open breathing space
+
+    if (type === 'boulevard') {
+      // Wide Grand Express Boulevard corridor with glowing center lane divider
+      ctx.fillStyle = 'rgba(0, 210, 245, 0.13)';
+      ctx.fillRect(sx, sy, blockPx, blockPx);
+      if (blockPx >= 5) {
+        ctx.strokeStyle = 'rgba(0, 255, 247, 0.42)';
+        ctx.lineWidth = Math.max(0.8, blockPx * 0.05);
+        if (cell.bX) {
+          ctx.beginPath();
+          ctx.moveTo(sx + blockPx * 0.5, sy);
+          ctx.lineTo(sx + blockPx * 0.5, sy + blockPx);
+          ctx.stroke();
+        }
+        if (cell.bZ) {
+          ctx.beginPath();
+          ctx.moveTo(sx, sy + blockPx * 0.5);
+          ctx.lineTo(sx + blockPx, sy + blockPx * 0.5);
+          ctx.stroke();
+        }
+      }
+      return;
+    }
 
     if (type === 'low' || type === 'medium') {
       const fill = type === 'low' ? '#0e192b' : '#13233b';
@@ -654,14 +689,15 @@ class MapSystem {
         // Avoid routing through 380m Megabuildings (unless goal itself was placed there)
         if (nKey !== goalIdxKey && this.isIntersectionBlockedByMega(nx, nz)) continue;
 
-        // Slight penalty for turns so routes have clean long straightaways and crisp 90° corners
+        // Prefer Grand Express Boulevards (cost 0.72) & penalize unnecessary turns for clean high-speed routes
+        const onBoulevard = isBoulevardIntersection(nx, nz);
         const turnPenalty = (curr.dir !== -1 && curr.dir !== dirs[d].id) ? 0.18 : 0;
-        const tentativeG = currG + 1.0 + turnPenalty;
+        const tentativeG = currG + (onBoulevard ? 0.72 : 1.0) + turnPenalty;
 
         if (!gScore.has(nKey) || tentativeG < gScore.get(nKey)) {
           gScore.set(nKey, tentativeG);
           cameFrom.set(nKey, { ix: curr.ix, iz: curr.iz, key: curr.key });
-          const h = Math.abs(goal.ix - nx) + Math.abs(goal.iz - nz);
+          const h = (Math.abs(goal.ix - nx) + Math.abs(goal.iz - nz)) * 0.72;
           open.push({ ix: nx, iz: nz, key: nKey, f: tentativeG + h, dir: dirs[d].id });
         }
       }
@@ -1074,7 +1110,7 @@ class MapSystem {
         const sx = -(wx + this.cityBlockSize - this.playerX) * scale;
         const sy = -(wz + this.cityBlockSize - this.playerZ) * scale;
 
-        this.drawBlockFootprint(ctx, sx, sy, blockPx, cell.type, true);
+        this.drawBlockFootprint(ctx, sx, sy, blockPx, cell, true);
       }
     }
 
@@ -1327,7 +1363,7 @@ class MapSystem {
         const sx = toScreenX(wx + this.cityBlockSize);
         const sy = toScreenY(wz + this.cityBlockSize);
 
-        this.drawBlockFootprint(ctx, sx, sy, blockPx, cell.type, detailed);
+        this.drawBlockFootprint(ctx, sx, sy, blockPx, cell, detailed);
       }
     }
 
