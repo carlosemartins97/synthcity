@@ -167,3 +167,8 @@ Inspirado em **Cloudpunk**, o modo de entregas traz narrativa pelo rádio com le
 - **Personalização:** em Visual, escolha pintura e neon. As opções **Pintura sob medida** e **Neon sob medida** liberam cores livres e permitem aplicar novas cores sem outro débito. Na aba Áudio, ouça o motor em marcha lenta e sob turbo. Cosméticos adquiridos ficam disponíveis para ambos os spinners, que mantêm conjuntos equipados separados. As peças da Fábrica são compradas para o spinner atualmente em uso.
 - **Inspeção e voo:** arraste a prévia para girar, use a roda do mouse para aproximar e alterne o modo noturno para ver a cor do turbo. Volte ao voo pelo botão ou com `Esc`. Se necessário, clique na tela para retomar o controle. Em voo, use `V` para ver a carroceria e `I` para abrir ou fechar o diagnóstico do spinner.
 - **Terminal de Lore:** fica no **Emerald Sky-Cafe** e abre após a primeira entrega. Pressione `4` no heliponto, depois use `1` e `2` para navegar pelas oito Caixas-Pretas. Para uma Caixa já coletada, pressione `3` para decodificar a memória por **90₵**. O texto integral fica disponível para reler no Terminal sempre que voltar. Use `4` para sair do catálogo.
+
+
+### Cabines em primeira pessoa
+
+Os cinco modelos acima do Courier têm cabines próprias. Use `V` ou `C` para alternar a câmera. O painel dentro do carro mostra velocidade, altitude, casco, turbo e modo de voo. Mova o mouse para olhar pelas laterais do para-brisa. O Courier mantém a cabine original.

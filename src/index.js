@@ -846,6 +846,7 @@ class Game {
     // render
 
     this.composer.render();
+    this.player.cockpit?.render(this.renderer, this.player.camera);
     // this.renderer.render(this.scene, this.player.camera);
 
     // start collision checking

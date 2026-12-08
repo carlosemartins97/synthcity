@@ -1,4 +1,4 @@
-import { BoxGeometry, ExtrudeGeometry, Shape } from 'three';
+import { BoxGeometry, CylinderGeometry, ExtrudeGeometry, Shape } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 function plate(points, base, depth, bevel = 0.06) {
@@ -14,6 +14,31 @@ function plate(points, base, depth, bevel = 0.06) {
   geometry.rotateX(-Math.PI / 2);
   geometry.translate(0, base, 0);
   return geometry;
+}
+
+// Exterior fittings are baked into the two existing material batches.
+function addFittings(id, dark, painted) {
+  for (const side of [-1, 1]) {
+    const panel = (points, y, depth) => plate(points.map(([x,z]) => [side*x,z]),y,depth,0.035);
+    if (id === 'interceptor') {
+      painted.push(panel([[1.31,-2.64],[1.61,-2.61],[1.52,-1.12],[1.39,-0.89]],0.08,0.12));
+      dark.push(new BoxGeometry(0.14,0.58,0.81).rotateZ(-side*0.25).translate(side*1.53,0.33,-2.24));
+    } else if (id === 'kestrel') {
+      painted.push(new BoxGeometry(0.09,0.64,0.85).rotateX(-0.42).rotateZ(-side*0.48).translate(side*1.87,-0.09,-2.24));
+      dark.push(panel([[0.54,0.85],[0.67,0.42],[0.36,2.36],[0.23,2.64]],-0.18,0.06));
+    } else if (id === 'aegis') {
+      for(let i=0;i<4;i++) painted.push(panel([[1.36,-0.3],[1.93,-0.22],[1.89,0.19],[1.34,0.11]].map(([x,z])=>[x,z-2+i*0.82]),-0.02,0.16));
+      dark.push(panel([[0.2,1.46],[0.99,1.28],[0.82,2.53],[0.19,2.71]],-0.03,0.1));
+    } else if (id === 'specter') {
+      painted.push(panel([[0.97,-1.21],[2.85,-2.78],[2.53,-1.46],[1.48,-0.57]],-0.35,0.12));
+      dark.push(new BoxGeometry(0.09,0.56,1.03).rotateX(-0.47).rotateZ(-side*0.81).translate(side*2.24,0.06,-2.13));
+    } else {
+      const turbine = new CylinderGeometry(0.43,0.38,0.16,16).translate(side*1.52,-0.17,-1.75);
+      dark.push(turbine);
+      for(let i=0;i<6;i++) painted.push(new BoxGeometry(0.66,0.047,0.047).rotateY(i*Math.PI/6).translate(side*1.52,-0.065,-1.75));
+      painted.push(panel([[0.77,0.74],[1.06,0.52],[0.98,3.11],[0.83,3.49]],-0.22,0.1));
+    }
+  }
 }
 
 function buildInterceptor() {
@@ -33,6 +58,7 @@ function buildInterceptor() {
     dark.push(new BoxGeometry(0.47, 0.37, 0.2).translate(side * 1.40, -0.40, -2.98));
   }
 
+  addFittings('interceptor', dark, painted);
   const canopy = plate([[-0.83, -1.72], [0.83, -1.72], [0.78, -0.20], [0.51, 1.06], [-0.51, 1.06], [-0.78, -0.20]], -0.19, 0.58, 0.12);
   return { body: mergeSpinnerBody(dark, painted), canopy, trim: 0x222c3d, thrusters: [[-1.4, -0.4, -3.05], [1.4, -0.4, -3.05]] };
 }
@@ -107,6 +133,7 @@ export function buildSpinnerModel(id) {
     }
   }
 
+  addFittings(id, dark, painted);
   return {
     body: mergeSpinnerBody(dark, painted),
     canopy: plate(form.canopy, -0.20, 0.51, 0.11),

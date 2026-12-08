@@ -1,3 +1,4 @@
+import { SpinnerCockpit } from './SpinnerCockpit.js';
 import { buildSpinnerModel } from './SpinnerModels.js';
 import { getSpinner, getSpinnerTurbo, TURBO_DRAIN_PER_SECOND } from '../data/spinner_vehicles.js';
 import { getSpinnerLoadout } from '../data/spinner_cosmetics.js';
@@ -24,6 +25,8 @@ import {
 } from 'three';
 
 import { CITY_HALF_SIZE } from '../data/districts.js';
+
+const up = new Vector3(0, 1, 0);
 
 class PlayerCar {
 
@@ -78,6 +81,8 @@ class PlayerCar {
 
     // camera mode ('first' | 'third')
     this.cameraMode = 'first';
+    this.cockpit = new SpinnerCockpit();
+    this.cockpitOffset = new Vector3();
     this.orbitYaw = 0;
     this.orbitPitch = 0.16;
     this.thirdPersonPos = new Vector3();
@@ -693,6 +698,12 @@ class PlayerCar {
     this.car.position.z += noise * 0.15 + speed_noise2 * speed_factor * 0.1 + (Math.random() - 0.5) * impactJitter;
     this.car.position.y += noise * 0.25 + speed_noise * speed_factor * 0.1 + (Math.random() - 0.5) * impactJitter;
 
+    const insideNewCockpit = this.cameraMode === 'first' && this.cockpit.active !== null;
+    this.car.layers.set(insideNewCockpit ? 1 : 0);
+    this.car_windows.visible = !insideNewCockpit;
+    this.cockpit.root.visible = insideNewCockpit;
+    if (insideNewCockpit) this.cockpit.update(this, elapsed);
+
     // windows
     if (this.car_windows) {
       this.car_windows.position.copy(this.car.position);
@@ -729,7 +740,8 @@ class PlayerCar {
       this.camera_fov_to += mouse_wheel_delta * 0.05;
       this.camera_fov_to = this.clamp(this.camera_fov_to, 30, 75);
     }
-    const baseFov = this.cameraMode === 'third' ? Math.max(this.camera_fov_to, 60) : this.camera_fov_to;
+    const baseFov = this.cameraMode === 'third' ? Math.max(this.camera_fov_to, 60)
+      : insideNewCockpit ? Math.max(43, this.camera_fov_to) : this.camera_fov_to;
     const targetFov = baseFov + (this.turboActive ? this.turboFovBoost : 0);
     this.camera.fov += (targetFov - this.camera.fov) * 0.12;
     this.camera.updateProjectionMatrix();
@@ -743,6 +755,15 @@ class PlayerCar {
 
       // position inside cockpit
       this.camera.position.copy(this.body.position);
+      if (insideNewCockpit) {
+        const target = this.camera_target.rotation;
+        const forwardYaw = this.car_dir + Math.PI;
+        const lookYaw = Math.atan2(Math.sin(target.y - forwardYaw), Math.cos(target.y - forwardYaw));
+        target.y = forwardYaw + this.clamp(lookYaw, -1.14, 1.14);
+        target.x = this.clamp(target.x, -0.42, 0.52);
+        this.cockpitOffset.copy(this.cockpit.eye).applyAxisAngle(up, this.car_dir);
+        this.camera.position.add(this.cockpitOffset);
+      }
       if (this.bounceShake > 0) {
         this.camera.position.x += (Math.random() - 0.5) * this.bounceShake * 0.4;
         this.camera.position.y += (Math.random() - 0.5) * this.bounceShake * 0.4;
@@ -1080,6 +1101,7 @@ class PlayerCar {
 
   applySpinnerBuild(progress) {
     this.vehicle = getSpinner(progress.data.activeSpinner);
+    this.cockpit.select(this.vehicle.id);
     const model = this.getSpinnerModel(this.vehicle.id);
     this.car.geometry = model.body;
     this.car.material = model.materials;
