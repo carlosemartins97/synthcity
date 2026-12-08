@@ -25,9 +25,10 @@ Guia completo de controles, mecânicas de voo, câmera, turbo, colisões, clima/
 | `J` | Inicia o **Modo Entrega — Episódio 01 (Turno da Meia-Noite)** |
 | `F` | Avança / completa a fala atual no rádio (comms) |
 | `1` / `2` | Seleciona resposta quando há escolha de diálogo ativa |
+| `B` | Alterna estação de rádio (**ALL MIX → NIGHT DRIVE → CHILL WAVE**) |
 | `[` / `]` | Música anterior / próxima faixa no rádio |
 | `P` | Pausar / retomar música |
-| `+` / `-` | Aumentar / diminuir volume master |
+| `+` / `-` | Aumentar / diminuir volume master (com barra visual no HUD) |
 | `Esc` | Abrir terminal / pausar captura do mouse |
 
 ---
@@ -71,8 +72,8 @@ Configurável tanto no terminal inicial (`#settings`) quanto **em tempo real** d
   - **Dynamic:** transição contínua e suave entre dia e noite (interpolando névoa, iluminação, bloom, luzes da cidade e janelas emissivas).
 - **Clima (`G`):**
   - **Clear:** céu limpo com névoa padrão.
-  - **Rain:** partículas de chuva infinitas ao redor do jogador com redução moderada de visibilidade.
-  - **Storm:** chuva intensa inclinada pelo vento + **relâmpagos periódicos** (flashes duplos que iluminam a cidade e a névoa).
+  - **Rain:** partículas de chuva infinitas ao redor do jogador + **som contínuo de chuva** procedural via Web Audio API que acompanha a intensidade da precipitação.
+  - **Storm:** chuva intensa inclinada pelo vento + **relâmpagos periódicos com som de trovão sincronizado** (atraso natural + estrondo grave rolante).
 
 ---
 
@@ -81,7 +82,7 @@ Configurável tanto no terminal inicial (`#settings`) quanto **em tempo real** d
 - **Painel Inferior Esquerdo (Telemetria de Voo):**
   - `MODE` (`AUTOPILOT` / `MANUAL`), `CAM` (`1ST PERSON` / `3RD PERSON`), `SPD / MAX`, `ALT` e barra de `TURBO`.
 - **Painel Inferior Direito (Ambiente e Rádio):**
-  - `TIME` (`NIGHT` / `DAY` / `DYNAMIC`), `WEATHER` (`CLEAR` / `RAIN` / `STORM`), estado do rádio (`PLAYING` / `PAUSED`) e o **título + artista** da faixa synthwave em reprodução.
+  - `TIME` (`DYNAMIC` / `NIGHT` / `DAY`), `WEATHER` (`DYNAMIC` / `CLEAR` / `RAIN` / `STORM`), **equalizador neon animado**, estação FM (`ALL MIX` / `NIGHT DRIVE` / `CHILL WAVE`), estado (`ON AIR` / `PAUSED`), título + artista e barra visual de volume (`VOL`).
 - **Minimapa Circular (Canto Superior Direito):**
   - Radar *heading-up* (rotaciona acompanhando a frente do carro) com indicador de Norte (`N`), coordenadas do setor (`SEC [X, Z]`), classificação visual dos quarteirões (Megabuildings, Torres, Blocos, Praças) e distância/seta na borda apontando para o Waypoint ativo.
 - **Mapa Geral Tático (`M`) & Beacon 3D:**

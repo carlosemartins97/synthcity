@@ -69,6 +69,8 @@ class Game {
     this.enterBtn = document.getElementById( 'enterBtn' );
     this.canvas = document.getElementById('canvas');
     this.hud = document.getElementById('hud');
+    this.hudVolBarEl = document.getElementById('hudVolBar');
+    this.hudVolValEl = document.getElementById('hudVolVal');
     this.clickToEngage = document.getElementById('clickToEngage');
 
     // Click anywhere on canvas (or the prompt) to lock controls & start audio without needing Launch button
@@ -505,6 +507,11 @@ class Game {
 
       this.audioInitialized = true;
 
+      // Unlock procedural rain & thunder audio
+      if (this.weather && typeof this.weather.initAudio === 'function') {
+        this.weather.initAudio();
+      }
+
     }
 
   }
@@ -529,11 +536,20 @@ class Game {
 
     // master volume
 
+    let volChanged = false;
     if (this.playerController.key_plus) {
       this.userMasterVolume = Math.min( this.userMasterVolume+0.02, 1 );
+      volChanged = true;
     }
     if (this.playerController.key_minus) {
       this.userMasterVolume = Math.max( this.userMasterVolume-0.02, 0 );
+      volChanged = true;
+    }
+
+    if (volChanged) {
+      const pct = Math.round(this.userMasterVolume * 100);
+      if (this.hudVolBarEl) this.hudVolBarEl.style.width = pct + '%';
+      if (this.hudVolValEl) this.hudVolValEl.textContent = pct + '%';
     }
 
     if (this.audioListener) {

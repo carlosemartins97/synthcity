@@ -23,7 +23,7 @@ const controlsText = {
     'press <j> to start courier shift (ep.01)',
     'press <f> to advance comms, <1/2> reply',
     'use mouse to look/orbit, wheel to zoom',
-    'press <[> / <]> prev/next song, <p> pause',
+    'press <b> station, <[ / ]> song, <p> pause',
     'use <+> / <-> for volume, <esc> terminal'
   ],
   freeroam: [

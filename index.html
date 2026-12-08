@@ -246,10 +246,19 @@
       </div>
 
       <div class="hud-panel hud-right">
-        <div class="hud-item">TIME: <span id="hudTime" class="c1">NIGHT</span> <span class="hud-hint">[T]</span></div>
-        <div class="hud-item">WEATHER: <span id="hudWeather" class="c1">CLEAR</span> <span class="hud-hint">[G]</span></div>
-        <div class="hud-item">RADIO: <span id="hudRadioState" class="c3">PLAYING</span> <span class="hud-hint">[ [ / ] / P ]</span></div>
-        <div class="hud-item hud-radio-track"><span id="hudRadioTrack" class="c4">LOADING...</span></div>
+        <div class="hud-item">TIME: <span id="hudTime" class="c1">DYNAMIC</span> <span class="hud-hint">[T]</span></div>
+        <div class="hud-item">WEATHER: <span id="hudWeather" class="c1">DYNAMIC</span> <span class="hud-hint">[G]</span></div>
+        <div class="hud-item hud-radio-header">
+          <div id="hudRadioEq" class="radio-eq playing"><span></span><span></span><span></span><span></span><span></span></div>
+          <span>FM: <span id="hudRadioStation" class="c2">ALL MIX</span> <span class="hud-hint">[B]</span> · <span id="hudRadioState" class="c3">ON AIR</span></span>
+        </div>
+        <div class="hud-item hud-radio-track"><span id="hudRadioTrack" class="c4">LOADING...</span> <span class="hud-hint">[ [ / ] / P ]</span></div>
+        <div class="hud-item hud-vol-row">
+          <span class="hud-hint">[+/-]</span>
+          <span>VOL:</span>
+          <div class="hud-vol-track"><div id="hudVolBar" class="hud-vol-fill"></div></div>
+          <span id="hudVolVal" class="c1">100%</span>
+        </div>
       </div>
     </div>
 
@@ -258,7 +267,7 @@
     <script src="js/ui-v3.js"></script>
     <script src="js/alea.js"></script>
 		<script src="js/proc-noise.js"></script>
-    <script src="dist/main.7dc898cfc45fdd796478.js" async></script>
+    <script src="dist/main.ace115c8ab1a61dc7178.js" async></script>
 
   </body>
 </html>

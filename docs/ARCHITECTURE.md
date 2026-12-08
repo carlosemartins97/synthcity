@@ -152,15 +152,19 @@ Possui dois modos alternáveis com **`X`**, câmera 1ª/3ª pessoa com **`V`/`C`
 
 ---
 
-## 10. Fluxo de Desenvolvimento e Build
+## 10. Fluxo de Desenvolvimento e Build (DX Automatizado)
 
 1. Instale dependências (se necessário):
    ```bash
    npm install
    ```
-2. Após alterar qualquer arquivo em `src/`, gere o bundle:
+2. Para desenvolvimento contínuo com rebuild automático ao salvar:
+   ```bash
+   npm run dev
+   ```
+3. Para build de produção:
    ```bash
    npm run build
    ```
-3. Atualize o nome do arquivo `dist/main.<hash>.js` na tag `<script>` em `index.html`.
+   - O plugin `UpdateIndexHtmlPlugin` em `webpack.config.js` atualiza automaticamente o hash `dist/main.<hash>.js` dentro de `index.html` a cada build (sem edição manual!).
 4. Sirva a raiz do projeto (`synthcity/`) via servidor HTTP local (ex.: `python3 -m http.server 8080` ou `npx http-server`).

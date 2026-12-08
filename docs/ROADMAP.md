@@ -28,7 +28,10 @@ Registro das melhorias planejadas e implementadas neste fork para tornar o **Syn
 - [x] **Minimapa Circular + Mapa Geral (`M`) + Beacon 3D + GPS A\*:** mapa procedural infinito em estilo Cloudpunk/blueprint com rota GPS pelas avenidas, *turn-by-turn* e beacon 3D colorido por fase.
 - [x] **Modo Entrega — Episódio 01 (*Turno da Meia-Noite*):** sistema de diálogos estilo Cloudpunk com **vozes neurais gratuitas em `pt-BR`** + filtros Web Audio (voz robótica na `NORA-7`, rádio nos NPCs, eco etéreo na `ECHO-0` + *ducking* musical), teto aéreo de `85m`, pins customizados independentes da missão ativa e 3 contratos narrativos com 2 finais.
 - [x] **Clima & Horário Dinâmicos com Transição Suave:** modo `Dynamic` ativo por padrão tanto para horário (com névoa de crepúsculo/amanhecer) quanto para clima (interpolação contínua de chuva, vento, visibilidade e relâmpagos).
-- [x] **Autopilot Guiado por GPS + Seleção de Pins (`N` / clique no mapa):** o piloto automático segue a rota A\* da missão ativa ou do pin customizado selecionado pelo jogador.
+- [x] **Autopilot Guiado por GPS + Seleção de Pins (`N` / clique no mapa):** o piloto automático segue a rota A\* da missão ativa ou do pin customizado selecionado pelo jogador, com curvas puras de 90°, desvio 3D de pontes/vigas e parada automática em Modo Manual ao chegar.
+- [x] **Áudio Climático Procedural:** som contínuo de chuva proporcional à intensidade e som de trovão sincronizado com os relâmpagos via Web Audio API.
+- [x] **Rádio Aprimorado:** 3 estações temáticas (`ALL MIX`, `NIGHT DRIVE`, `CHILL WAVE` com tecla `B`), equalizador neon animado e barra visual de volume (`+`/`-`).
+- [x] **Dev Experience (DX):** `UpdateIndexHtmlPlugin` no Webpack atualizando `index.html` automaticamente a cada build + script `npm run dev` com `--watch`.
 - [x] **Documentação de Gameplay:** atualizado [GAMEPLAY.md](./GAMEPLAY.md) com tabela completa de controles e mecânicas.
 
 ---

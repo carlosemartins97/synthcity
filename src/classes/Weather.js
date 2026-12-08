@@ -59,6 +59,13 @@ class WeatherSystem {
     this.nextLightningTimer = 2 + Math.random() * 4;
     this.lightningDoubleFlash = false;
 
+    // Procedural Web Audio API for Rain & Thunder (zero external files, smooth intensity scaling)
+    this.audioCtx = null;
+    this.rainGainNode = null;
+    this.rainFilterNode = null;
+    this.audioStarted = false;
+    this.noiseBuffer = null;
+
     // Rain streaks
     this.rainCount = 1600;
     this.rainArea = 160;
@@ -170,11 +177,15 @@ class WeatherSystem {
     if (this.rainIntensity < 0.004 && targetRain === 0) this.rainIntensity = 0;
     if (this.stormIntensity < 0.004 && targetStorm === 0) this.stormIntensity = 0;
 
-    // 3. Lightning in storm conditions (scales smoothly with stormIntensity)
+    // 3. Lightning + synchronized thunder rumble in storm conditions
     if (this.stormIntensity > 0.55) {
       this.nextLightningTimer -= dt;
       if (this.nextLightningTimer <= 0) {
         this.lightningIntensity = (3.5 + Math.random() * 4.0) * this.stormIntensity;
+        if (!this.lightningDoubleFlash) {
+          // Trigger distant thunder clap/rumble 0.25s-0.75s after primary lightning strike
+          this.triggerThunder(this.stormIntensity);
+        }
         if (!this.lightningDoubleFlash && Math.random() < 0.5) {
           this.lightningDoubleFlash = true;
           this.nextLightningTimer = 0.12 + Math.random() * 0.12;
@@ -188,6 +199,9 @@ class WeatherSystem {
       this.lightningIntensity = Math.max(0, this.lightningIntensity - dt * 16);
     }
     this.lightningLight.intensity = this.lightningIntensity;
+
+    // Update continuous rain sound level smoothly with rainIntensity
+    this.updateRainAudio();
 
     // 4. Apply environment lighting, fog, twilight haze, sky, bloom, emissive
     this.applyEnvironment(this.lightningIntensity);
@@ -330,6 +344,114 @@ class WeatherSystem {
         }
       }
     }
+  }
+
+  // Initialize procedural rain & thunder audio graph after first user gesture
+  initAudio() {
+    if (this.audioStarted) return;
+    if (window.game && window.game.settings && !window.game.settings.soundFx) return;
+
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+
+    try {
+      this.audioCtx = new AudioCtx();
+      const ctx = this.audioCtx;
+
+      // Create a 3-second seamless pink-ish noise buffer shared by rain loop & thunder claps
+      const bufferSize = ctx.sampleRate * 3;
+      this.noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const data = this.noiseBuffer.getChannelData(0);
+      let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+      for (let i = 0; i < bufferSize; i++) {
+        const white = Math.random() * 2 - 1;
+        b0 = 0.99886 * b0 + white * 0.0555179;
+        b1 = 0.99332 * b1 + white * 0.0750759;
+        b2 = 0.96900 * b2 + white * 0.1538520;
+        b3 = 0.86650 * b3 + white * 0.3104856;
+        b4 = 0.55000 * b4 + white * 0.5329522;
+        b5 = -0.7616 * b5 - white * 0.0168980;
+        data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.06;
+        b6 = white * 0.115926;
+      }
+
+      // Continuous rain ambient loop
+      const rainSource = ctx.createBufferSource();
+      rainSource.buffer = this.noiseBuffer;
+      rainSource.loop = true;
+
+      const rainBandpass = ctx.createBiquadFilter();
+      rainBandpass.type = 'bandpass';
+      rainBandpass.frequency.value = 1100;
+      rainBandpass.Q.value = 0.65;
+      this.rainFilterNode = rainBandpass;
+
+      const rainGain = ctx.createGain();
+      rainGain.gain.value = 0;
+      this.rainGainNode = rainGain;
+
+      rainSource.connect(rainBandpass);
+      rainBandpass.connect(rainGain);
+      rainGain.connect(ctx.destination);
+      rainSource.start();
+
+      this.audioStarted = true;
+    } catch (e) {
+      // ignore autoplay restrictions
+    }
+  }
+
+  updateRainAudio() {
+    if (!this.audioStarted || !this.audioCtx || !this.rainGainNode) return;
+    if (this.audioCtx.state === 'suspended') {
+      this.audioCtx.resume().catch(() => {});
+    }
+    const master = window.game ? (window.game.masterVolume * window.game.userMasterVolume) : 1;
+    const targetGain = this.rainIntensity * 0.42 * master;
+    const now = this.audioCtx.currentTime;
+    this.rainGainNode.gain.setTargetAtTime(targetGain, now, 0.15);
+    if (this.rainFilterNode) {
+      // Deeper, fuller rain roar during storms
+      const targetFreq = 1350 - this.stormIntensity * 450;
+      this.rainFilterNode.frequency.setTargetAtTime(targetFreq, now, 0.25);
+    }
+  }
+
+  triggerThunder(intensity = 1.0) {
+    if (!this.audioStarted || !this.audioCtx || !this.noiseBuffer) return;
+    if (window.game && window.game.settings && !window.game.settings.soundFx) return;
+
+    const ctx = this.audioCtx;
+    const delaySec = 0.25 + Math.random() * 0.55;
+    const duration = 2.4 + Math.random() * 1.4;
+    const startTime = ctx.currentTime + delaySec;
+
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    src.loop = true;
+
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(240 + Math.random() * 110, startTime);
+    lp.frequency.exponentialRampToValueAtTime(48, startTime + duration);
+
+    const master = window.game ? (window.game.masterVolume * window.game.userMasterVolume) : 1;
+    const peakVol = Math.min(0.95, 0.55 * intensity * master);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.linearRampToValueAtTime(peakVol, startTime + 0.09);
+    // Secondary rumble swell for realistic rolling thunder
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.001, peakVol * 0.45), startTime + 0.65);
+    gain.gain.linearRampToValueAtTime(Math.max(0.001, peakVol * 0.62), startTime + 0.95);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+    src.connect(lp);
+    lp.connect(gain);
+    gain.connect(ctx.destination);
+
+    src.start(startTime);
+    src.stop(startTime + duration + 0.1);
   }
 
   updateHud() {

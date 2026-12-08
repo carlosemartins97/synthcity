@@ -34,6 +34,7 @@ class PlayerController {
 		this.key_pressed_g = false;
 		this.key_pressed_j = false;
 		this.key_pressed_n = false;
+		this.key_pressed_b = false;
     this.key_pressed_right_bracket = false;
 		this.key_pressed_left_bracket = false;
     this.key_pressed_p = false;
@@ -72,6 +73,7 @@ class PlayerController {
 		this.key_pressed_g = false;
 		this.key_pressed_j = false;
 		this.key_pressed_n = false;
+		this.key_pressed_b = false;
     this.key_pressed_right_bracket = false;
 		this.key_pressed_left_bracket = false;
     this.key_pressed_p = false;
@@ -188,6 +190,9 @@ class PlayerController {
 					break;
 				case 'KeyN': //n to cycle active custom pin
 					if (!event.repeat) this.key_pressed_n = true;
+					break;
+				case 'KeyB': //b to cycle radio station band
+					if (!event.repeat) this.key_pressed_b = true;
 					break;
         case 'Space': //space
 					event.preventDefault();
