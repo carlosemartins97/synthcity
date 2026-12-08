@@ -11,10 +11,8 @@ const controlsText = {
     'press <v> or <c> to toggle 1st / 3rd camera',
     'use <w,a,s,d> to drive & steer (manual)',
     'use <space> / <ctrl> to ascend / descend',
-    'use <q,e> or <1,2,3> to set max speed',
     'hold <shift> for turbo boost (nitro)',
     'press <l> to toggle headlights (farol)',
-    'press <t> for time, <g> for weather',
     'press <m> for map, <n> toggle mission/pin',
     'press <j> to start courier shift (ep.01)',
     'press <f> to advance comms, <1/2> reply',
@@ -158,24 +156,6 @@ window.onload = function() {
   $('input[name=settingsWindshieldShader]').change(function(){
     let val = $( 'input[name=settingsWindshieldShader]:checked' ).val();
     window.userSettings.windshieldShader = val;
-  });
-
-  $('input[name=settingsTimeMode]').change(function(){
-    let val = $( 'input[name=settingsTimeMode]:checked' ).val();
-    window.userSettings.timeMode = val;
-    if (window.game && window.game.weather) {
-      window.game.weather.timeMode = val;
-      window.game.weather.updateHud();
-    }
-  });
-
-  $('input[name=settingsWeatherMode]').change(function(){
-    let val = $( 'input[name=settingsWeatherMode]:checked' ).val();
-    window.userSettings.weatherMode = val;
-    if (window.game && window.game.weather) {
-      window.game.weather.weatherMode = val;
-      window.game.weather.updateHud();
-    }
   });
 
   // terminal: start loading immediately (auto-launches into city when ready)

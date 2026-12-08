@@ -370,31 +370,6 @@ class PlayerCar {
       }
     }
 
-    /*--- MAX SPEED CONTROLS (Q/E & 1/2/3) ---*/
-
-    const dialogueChoiceOpen = window.game && window.game.dialogue && window.game.dialogue.hasActiveChoice();
-    const skydockOpen = window.game && window.game.cityReactivity && window.game.cityReactivity.isMenuOpen();
-
-    if (this.controller.key_pressed_q) {
-      this.manual_max_speed = this.clamp(
-        Math.round((this.manual_max_speed - this.manual_speed_step) * 10) / 10,
-        this.manual_min_max_speed,
-        this.manual_max_speed_limit
-      );
-    }
-    if (this.controller.key_pressed_e) {
-      this.manual_max_speed = this.clamp(
-        Math.round((this.manual_max_speed + this.manual_speed_step) * 10) / 10,
-        this.manual_min_max_speed,
-        this.manual_max_speed_limit
-      );
-    }
-    if (!dialogueChoiceOpen && !skydockOpen) {
-      if (this.controller.key_pressed_1) this.manual_max_speed = 0.8;
-      if (this.controller.key_pressed_2) this.manual_max_speed = 1.6;
-      if (this.controller.key_pressed_3) this.manual_max_speed = 2.8;
-    }
-
     /*--- AUTOPILOT TOGGLE (X) ---*/
 
     if (this.controller.key_pressed_x) {
@@ -821,14 +796,6 @@ class PlayerCar {
     }
     if (this.hudSpeedEl) {
       this.hudSpeedEl.textContent = Math.round(speedLen * 100);
-    }
-    if (this.hudMaxSpeedEl) {
-      const activeMax = this.autopilot
-        ? this.move_max_speed_current
-        : (this.turboActive
-            ? Math.min(this.manual_max_speed * this.turboMultiplier, this.turboMaxSpeedCap)
-            : this.manual_max_speed);
-      this.hudMaxSpeedEl.textContent = Math.round(activeMax * 100);
     }
     if (this.hudAltEl) {
       this.hudAltEl.textContent = Math.round(this.body.position.y);

@@ -810,10 +810,8 @@ class Game {
       this.audioListener.setMasterVolume(Math.min(this.masterVolume, 1));
     }
 
-    // weather & time-of-day hotkeys (T / G)
+    // Dynamic day/night & continuous weather simulation (locked to dynamic mode)
     if (this.weather) {
-      if (this.playerController.key_pressed_t) this.weather.cycleTimeMode();
-      if (this.playerController.key_pressed_g) this.weather.cycleWeatherMode();
       this.weather.update(delta, this.player.body.position);
     }
 

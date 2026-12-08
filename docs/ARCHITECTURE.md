@@ -42,23 +42,26 @@ synthcity/
 └── src/
     ├── index.js                # Classe Game: inicialização, loop principal, cena, luzes e eventos
     ├── data/
-    │   ├── districts.js                # Mapa finito 6km x 6km (seed #9746) e os 4 distritos canônicos
+    │   ├── districts.js                # Mapa finito 6km x 6km (seed #9746), 4 distritos e Grand Boulevards (152m)
+    │   ├── reactive_city.js            # 4 Sky-Docks fixos, 8 Caixas-Pretas, NORA-7 contextual e boletins Synth FM
     │   └── story_ep01.js               # Roteiro i18n (pt-BR) e definição de personagens do Episódio 01
     └── classes/
-        ├── AssetManager.js             # Carregamento centralizado de texturas, .obj e materiais
-        ├── Collider.js                 # Gerenciador de colisão BVH com filtro espacial
-        ├── Generator.js                # Grid circular sob demanda que acompanha a câmera
-        ├── GeneratorItem_CityBlock.js  # Prédios (limitados aos 6km), megabuildings, ads e arcos Skyway
-        ├── GeneratorItem_CityLight.js  # Pool de 10 PointLights coloridas pela paleta do distrito
-        ├── GeneratorItem_Traffic.js    # Carros voadores com rastros luminosos (faróis + lanternas)
+        ├── AssetManager.js             # Carregamento centralizado de texturas, .obj e materiais (+ progresso de boot)
+        ├── CityReactivity.js           # Sky-Docks interativos, radar/sonar de Caixas-Pretas, NORA-7 e Synth FM 104.9
+        ├── Collider.js                 # Gerenciador de colisão BVH O(1) (swap-and-pop, zero alocação por frame)
+        ├── Generator.js                # Grid circular sob demanda com streaming incremental por frame
+        ├── GeneratorItem_CityBlock.js  # Quarteirões em cache (40x40), hash determinístico, megabuildings e arcos Skyway
+        ├── GeneratorItem_CityLight.js  # Pool de 5 PointLights coloridas pela paleta do distrito
+        ├── GeneratorItem_Traffic.js    # Carros voadores (mão dupla nas Boulevards) + pool InstancedMesh (2 draw calls)
         ├── GeneratorUtils.js           # Helpers de ruído, rotação e seleção de materiais
         ├── PlayerController.js         # Captura de teclado, mouse e scroll (com reset ao destravar)
-        ├── PlayerCar.js                # Modo Drive: física, voo manual, autopilot 90° BVH e perímetro 6km
+        ├── PlayerCar.js                # Modo Drive: física, farol volumétrico Fresnel (L), casco/faíscas, autopilot 90° BVH
         ├── Player.js                   # Modo Freeroam: câmera livre
-        ├── Radio.js                    # 3 estações FM (B), volume independente (+/-), EQ e ducking
-        ├── Weather.js                  # Ciclo dia/noite e clima dinâmicos + áudio procedural chuva/trovão
-        ├── MapSystem.js                # Minimapa circular, mapa 6km com distritos (M), GPS A* e beacons 3D
-        ├── WorldEvents.js              # Dirigíveis neon, perseguições policiais com sirene e Carga S.O.S.
+        ├── Radio.js                    # 3 estações FM (B), volume independente (+/-), EQ, ducking e boletins ao vivo
+        ├── SkyDockBuilder.js           # Lojinhas 3D detalhadas nos terraços (CanvasTexture, mergeGeometries, bloom calibrado)
+        ├── Weather.js                  # Ciclo dia/noite e clima dinâmicos + áudio procedural chuva/trovão + setDrawRange
+        ├── MapSystem.js                # Minimapa 24 FPS, mapa 6km com distritos/Sky-Docks/Sinais (M), GPS A* e beacons 3D
+        ├── WorldEvents.js              # Dirigíveis (holofotes volumétricos), perseguição policial em pool e Carga S.O.S.
         ├── DialogueSystem.js           # Caixa de comms estilo Cloudpunk, vozes neurais e filtros Web Audio
         ├── CourierSystem.js            # Orquestrador do Episódio 01, teto aéreo (85m) e HUD de missão/GPS
         └── Shaders.js                  # Shaders auxiliares
@@ -66,38 +69,27 @@ synthcity/
 
 ---
 
-## 3. Ciclo de Vida e Loop Principal
+## 3. Ciclo de Vida, Tela de Boot e Otimizações de Performance
 
-1. **Boot da UI (`js/ui-v3.js`)**
-   - No `window.onload`, o terminal imprime o logo e as informações do sistema, exibe o painel `#settings` e chama `window.game.load()`.
-2. **Carregamento de Assets (`AssetManager`)**
-   - Carrega texturas, modelos `.obj` (computando `boundsTree` nos prédios colidíveis) e constrói os materiais.
-   - Ao concluir, chama `window.game.onLoad()`, que exibe o botão `>>Launch<<` (`#enterBtn`).
-3. **Início do Jogo (`Game.onEnterClick`)**
-   - Chama `Game.init()` (cria `WebGLRenderer`, `Scene`, `PointerLockControls`, `PlayerCar` ou `Player`, `EffectComposer`, iluminação e os 3 `Generator`s).
-   - Chama `Game.initAudio()` (inicia `Radio` e efeitos sonoros ambientes/do carro).
-   - Ativa `PointerLockControls.lock()` e oculta o `#blocker`, liberando o `#hud` no modo Drive.
-4. **Loop de Animação (`Game.animate`)**
-   - A cada frame via `requestAnimationFrame`:
-     1. Faz fade-in inicial do canvas e volume master (`+`/`-`).
-     2. Atualiza `player.update()`, `radio.update()` e limpa pulsos de tecla em `playerController.update()`.
-     3. Atualiza os 3 geradores (`generatorCityBlock`, `generatorCityLights`, `generatorTraffic`).
-     4. Renderiza a cena via `this.composer.render()`.
+1. **Carregamento em Etapas (`#bootLoader` & `runStagedBoot`)**
+   - `0%–56%`: `AssetManager` baixa modelos `.obj`, texturas e áudios exibindo o arquivo atual na barra de progresso.
+   - `58%–88%`: `runStagedBoot()` pré-constrói **todos os 1.600 quarteirões (`40 × 40`)** da metrópole `6km × 6km` em cache assincronamente por frame. Durante o voo, o `Generator` apenas alterna `group.visible` em `O(1)` — zero cálculo de *Perlin noise* ou alocação de prédios durante o gameplay.
+   - `91%–100%`: `prewarmGpu()` sobe 100% das texturas (incluindo `CanvasTexture` dos Sky-Docks) para a VRAM via `renderer.initTexture()`, compila 100% dos shaders via `renderer.compile()` e executa um passe inicial do `UnrealBloomPass` antes de liberar o botão `[ INICIAR VOO ]`.
+2. **Garantia Zero-Stutter & Otimização de GPU/CPU**
+   - **Contagem fixa de luzes na cena:** `5` `cityLights` + `1` `PointLight` compartilhada entre os 4 Sky-Docks (controlada por `intensity` sem alterar `.visible`) + `1` `SpotLight` do farol (mantido `visible = true`, `intensity = 0` de dia/desligado) + halos aditivos nas viaturas policiais. Isso garante que `NUM_POINT_LIGHTS` e `NUM_SPOT_LIGHTS` nunca mudem no GLSL, eliminando recompilações de shaders em voo.
+   - **Draw Calls:** rastros luminosos de todo o tráfego consolidados em **2 `InstancedMesh` globais** (`GeneratorItem_Traffic.js`); geometria estática de cada lojinha Sky-Dock unificada com `mergeGeometries` + *distance culling* acima de `950m`.
+   - **CPU & Memória:** `Collider` em `O(1)` (*swap-and-pop*) com `Matrix4`/`Sphere` pré-alocados; raycasts do Autopilot reduzidos e cacheados a cada 2 frames; minimapa limitado a ~24 FPS sem `shadowBlur`; partículas de chuva usando `setDrawRange`; e áudio unificado no `AudioContext` global do Three.js.
+   - **Escala de Render (DPR):** cap automático do `devicePixelRatio` base em `1.5` com seletor ao vivo no menu `Esc` (`0.75x Leve`, `1.0x Padrão`, `1.35x Ultra`) salvo em `localStorage`.
 
 ---
 
-## 4. Geração Procedural Infinita (`Generator`)
+## 4. Geração da Cidade & Determinismo (`Generator`)
 
 A classe [Generator.js](../src/classes/Generator.js) mantém um grid 2D (`cell_count × cell_count`) centralizado na célula atual da câmera (`Math.floor(pos / cell_size)`):
 
-- Quando a câmera cruza para uma nova célula:
-  1. `remove_items()` chama `.remove()` nos itens que saíram do raio.
-  2. `shift_grid()` desloca a matriz mantendo os itens ainda visíveis.
-  3. `add_items()` instancia novos `spawn_obj(x, z)` apenas nas células dentro do raio circular `rad = Math.ceil(cell_count / 2)`.
-- Existem **3 instâncias** rodando em paralelo:
-  - **CityBlock** (`cell_size = 152`, `cell_count = 40`): gera quarteirões com prédios pequenos/médios, torres, megabuildings raros, lojas/tramways, anúncios neon animados, toppers giratórios, fumaça e holofotes.
-  - **CityLights** (`cell_size = 608`, `cell_count = 8`): reutiliza um pool fixo de 10 `PointLight`s para iluminar áreas da cidade à noite.
-  - **Traffic** (`cell_size = 152`, `cell_count = 12`): gera carros voadores em 4 direções e múltiplas altitudes (`20..80`, `+200`, `+400`).
+- **CityBlock** (`cell_size = 152`, `cell_count = 34`): ativa quarteirões pré-construídos do cache (`12` reativações/frame). Toda a decoração (`Advert`, `Topper`, `Smoke`, `Spotlight`) usa **hash espacial determinístico da coordenada `(x, z)`**, garantindo que cada região da cidade — especialmente o entorno dos 4 Sky-Docks — mantenha sempre a exata mesma aparência.
+- **CityLights** (`cell_size = 608`, `cell_count = 8`): reutiliza o pool fixo de `5` `PointLight`s para iluminar áreas da cidade à noite.
+- **Traffic** (`cell_size = 152`, `cell_count = 12`, `max_spawns_per_frame = 4`): gera carros voadores em mão dupla organizada nas *Grand Express Boulevards* e em 4 direções nas avenidas secundárias.
 
 ---
 
@@ -115,8 +107,9 @@ Possui dois modos alternáveis com **`X`**, câmera 1ª/3ª pessoa com **`V`/`C`
   - **Hover parado:** ao soltar `W`/`S`/`Space`/`Ctrl`, o veículo desacelera suavemente até parar no ar (`manual_drag = 0.94`).
   - **`W` / `S`:** acelera para frente / freia e dá ré na direção do carro, sempre **travado no limite `manual_max_speed`**.
   - **`A` / `D`:** gira o carro suavemente (com inclinação lateral / *banking*) e rotaciona o yaw da câmera na 1ª pessoa mantendo o **mouse livre** para olhar ao redor.
-  - **`Space` / `Ctrl`:** sobe e desce verticalmente (limites entre `15m` e `800m`).
-  - **`Q` / `E` e `1` / `2` / `3`:** ajustam `manual_max_speed` (`0.4` a `3.5`, ou presets `0.8` / `1.6` / `2.8`).
+  - **`Space` / `Ctrl`:** sobe e desce verticalmente (limites entre `15m` e `800m`, ou `85m` durante contratos).
+  - **Faróis (`L`):** `SpotLight` frontal suave + 2 cones de shader volumétrico Fresnel adaptados ao ciclo dia/noite e chuva.
+  - **Casco (Hull):** colisões reduzem integridade e soltam faíscas 3D; abaixo de `15%` o turbo trava até reparar num Sky-Dock.
   - **Turbo (`Shift`):** energia `0–100%` com recarga automática, FOV dinâmico, rastros luminosos neon nos propulsores traseiros e som mais intenso.
   - **Câmera (`V` / `C`):** alterna entre cockpit (1ª pessoa) e chase camera orbitável (3ª pessoa).
   - **HUD (`#hud`):** exibe telemetria de voo (esquerda) e clima/horário/rádio (direita).

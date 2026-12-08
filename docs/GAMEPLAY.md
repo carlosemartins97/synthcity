@@ -10,26 +10,23 @@ Guia completo de controles, mecânicas de voo, câmera, turbo, colisões, clima/
 | --- | --- |
 | `X` | Alterna entre **Autopilot** e **Manual** |
 | `V` ou `C` | Alterna câmera entre **1ª Pessoa** (cabine) e **3ª Pessoa** (chase) |
-| `W` / `S` | Acelera para frente (travado em `MAX`) / Freia e dá ré |
+| `W` / `S` | Acelera para frente (velocidade padrão) / Freia e dá ré |
 | `A` / `D` | Esterça para esquerda / direita (com *banking*) |
-| `Space` / `Ctrl` | Sobe / desce altitude (`15m` a `800m`) |
-| `Q` / `E` | Diminui / aumenta o limite de velocidade máxima (`40` a `350`) |
-| `1` / `2` / `3` | Presets rápidos de velocidade máxima (`80` / `160` / `280`) |
+| `Space` / `Ctrl` | Sobe / desce altitude (`15m` a `800m`, ou teto `85m` em entregas) |
 | `Shift` (segurar) | **Turbo (Nitro)** com recarga, FOV dinâmico, rastro neon e som intenso |
+| `L` | Liga / desliga o **Farol** volumétrico do spinner |
 | `Mouse` | 1ª Pessoa: olhar livre pela cabine · 3ª Pessoa: orbitar ao redor do spinner |
 | `Scroll` | Zoom (ajuste de FOV base) |
-| `T` | Alterna horário ao vivo: **Dynamic → Night → Day** (transição suave com crepúsculo) |
-| `G` | Alterna clima ao vivo: **Dynamic → Clear → Rain → Storm** (transição contínua) |
 | `M` | Abre / fecha o **Mapa Geral Tático** (zoom, pan, marcar/mover Pin único) |
 | `N` | Alterna a rota ativa do GPS e Autopilot entre **Missão** e **Pin personalizado** |
 | `J` | Inicia o **Modo Entrega — Episódio 01 (Turno da Meia-Noite)** |
 | `F` | Avança / completa a fala atual no rádio (comms) |
-| `1` / `2` | Seleciona resposta quando há escolha de diálogo ativa |
+| `1` / `2` / `3` | Seleciona resposta em diálogos (`1`/`2`) ou opções ao estacionar num **Sky-Dock** (`1`/`2`/`3`) |
 | `B` | Alterna estação de rádio (**ALL MIX → NIGHT DRIVE → CHILL WAVE**) |
 | `[` / `]` | Música anterior / próxima faixa no rádio |
 | `P` | Pausar / retomar música |
 | `+` / `-` | Aumentar / diminuir **volume apenas da Rádio** (sincronizado com o Mixer em `Esc`) |
-| `Esc` | Abrir **Menu de Configurações & Audio Mixer** (Geral, Rádio, Vozes, Efeitos/Clima, Mute e Horário/Clima ao vivo) |
+| `Esc` | Abrir **Menu de Configurações, Audio Mixer & Qualidade/Escala** (`0.75x / 1.0x / 1.35x`) |
 
 ---
 
@@ -42,7 +39,7 @@ Guia completo de controles, mecânicas de voo, câmera, turbo, colisões, clima/
   - Quando há **Missão ativa + 1 Pin personalizado**, aperte **`N`** (voando ou no mapa `M`) ou clique no marcador no mapa para escolher qual rota o GPS e o Autopilot devem seguir!
   - Sem missão nem pin, voa em modo cruzeiro livre pela cidade.
 - **Manual (OFF):** controle total em 3D. Ao soltar `W`, `S`, `Space` e `Ctrl`, o carro aplica desaceleração suave (*hover drag*) e **permanece parado pairando no ar**.
-- Ao segurar `W`, a velocidade horizontal é **travada** no limite configurado em `MAX` (ajustável com `Q`/`E` ou `1`/`2`/`3`).
+- A velocidade de cruzeiro manual segue o padrão calibrado para as avenidas da cidade (use **`Shift`** para ativar o Turbo).
 
 ### Turbo / Nitro (`Shift`)
 - Possui barra de energia de **0% a 100%** exibida no HUD.
@@ -56,31 +53,26 @@ Guia completo de controles, mecânicas de voo, câmera, turbo, colisões, clima/
 - **1ª Pessoa:** visão interna do cockpit com *free-look* via mouse e acompanhamento de curva.
 - **3ª Pessoa:** câmera *chase* suave posicionada atrás do spinner (mostrando o modelo 3D externo e os rastros neon dos propulsores), com órbita livre pelo mouse.
 
-### Colisão com Bouncing (Sem Dano / Sem Reset)
-- Ao encostar em prédios ou estruturas da cidade, o carro **não reseta** e não interrompe o voo.
-- O sistema usa o `Collider` (BVH) para reverter à posição segura anterior, calcular a normal da superfície via *raycast* e aplicar um **ricochete elástico suave (bounce)** com leve tremor de impacto e som de batida (com *cooldown* para evitar repetição contínua).
+### Colisão, Integridade do Casco (Hull) & Faróis (`L`)
+- **Sem Game Over / Sem Reset:** ao encostar em prédios, o `Collider` (BVH) aplica ricochete suave (*bounce*), tremor de impacto, **faíscas 3D** e reduz a barra de **`CASCO`** no HUD.
+- Se o casco cair para **`<= 15%`** (estado crítico), o Turbo é bloqueado, a velocidade cai 25% e a `NORA-7` avisa para procurar um **Sky-Dock** para reparo.
+- **Farol Volumétrico (`L`):** ativa um `SpotLight` frontal suave + cones volumétricos com shader Fresnel que se adaptam naturalmente ao ciclo dia/noite e à chuva.
 
 ---
 
-## 3. Clima e Ciclo Dia/Noite
+## 3. Clima e Ciclo Dia/Noite (Dinâmico Padrão)
 
-Configurável tanto no terminal inicial (`#settings`) quanto **em tempo real** durante o voo:
+A simulação atmosférica roda continuamente em modo **Dynamic** padrão:
 
-- **Horário (`T`):**
-  - **Night:** estética cyberpunk clássica com névoa azul-escura, bloom forte (`7.0`), luzes urbanas e janelas acesas.
-  - **Day:** céu diurno e névoa alaranjada inspirada em *Blade Runner 2049*, sol intenso e bloom suave (`0.35`).
-  - **Dynamic:** transição contínua e suave entre dia e noite (interpolando névoa, iluminação, bloom, luzes da cidade e janelas emissivas).
-- **Clima (`G`):**
-  - **Clear:** céu limpo com névoa padrão.
-  - **Rain:** partículas de chuva infinitas ao redor do jogador + **som contínuo de chuva** procedural via Web Audio API que acompanha a intensidade da precipitação.
-  - **Storm:** chuva intensa inclinada pelo vento + **relâmpagos periódicos com som de trovão sincronizado** (atraso natural + estrondo grave rolante).
+- **Ciclo Dia/Noite:** interpola suavemente entre noite cyberpunk, amanhecer/crepúsculo (névoa roxa/rosada) e dia alaranjado estilo *Blade Runner 2049* (adaptando névoa, bloom, janelas emissivas e faróis).
+- **Clima Contínuo:** transita gradualmente entre tempo limpo, chuva leve e tempestades com vento inclinado, relâmpagos, som procedural contínuo de chuva e trovões sincronizados via Web Audio API.
 
 ---
 
 ## 4. HUD Diegético, Rádio e Mapas
 
 - **Painel Inferior Esquerdo (Telemetria de Voo):**
-  - `MODE` (`AUTOPILOT` / `MANUAL`), `CAM` (`1ST PERSON` / `3RD PERSON`), `SPD / MAX`, `ALT` e barra de `TURBO`.
+  - `MODE` (`AUTOPILOT` / `MANUAL`), `CAM` (`1ST PERSON` / `3RD PERSON`), `SPD`, `ALT`, barra de `TURBO`, barra de `CASCO` e estado do `FAROL` (`ON` / `OFF`) + timer de `⚡ OVERCLOCK`.
 - **Painel Inferior Direito (Ambiente e Rádio):**
   - `TIME` (`DYNAMIC` / `NIGHT` / `DAY`), `WEATHER` (`DYNAMIC` / `CLEAR` / `RAIN` / `STORM`), **equalizador neon animado**, estação FM (`ALL MIX` / `NIGHT DRIVE` / `CHILL WAVE`), estado (`ON AIR` / `PAUSED`), título + artista e barra visual de volume (`VOL`).
 - **Minimapa Circular (Canto Superior Direito):**
@@ -129,3 +121,20 @@ Inspirado em **Cloudpunk**, o modo de entregas traz narrativa pelo rádio com le
 - **Eventos Dinâmicos no Mundo:**
   - **Perseguição Policial Aérea:** periodicamente, um carro fugitivo passa em alta velocidade perseguido por 2 viaturas com giroflex azul/vermelho piscando e sirene espacial (Web Audio).
   - **Carga Perdida (Sinal S.O.S. Opcional):** um contêiner flutuante com beacon azul/dourado surge perto de você no radar (losango dourado) com timer; desviar para coletar rende `+250₵` sem interromper a missão ativa.
+
+---
+
+## 7. Sky-Docks Fixos, Sinais Ocultos & Cidade Reativa
+
+- **4 Sky-Docks Fixos nos Terraços (`[H]`):**
+  - Posicionados fora das avenidas em prédios baixos dedicados (`52m`, abaixo do teto de `85m`), com vizinhança 100% fixa/determinística e visual detalhado de lojinha cyberpunk (placas neon exclusivas, vitrine iluminada, lanternas, máquina de bebidas e heliponto pintado):
+    - `SKY-DOCK CENTRAL` (*NEON CORE*), `EMERALD SKY-CAFE` (*EMERALD SPIRE*), `CRIMSON NOODLE BAR` (*CRIMSON SECTOR*) e `VIOLET GARAGE` (*VIOLET INDUSTRIAL*).
+  - Ao desacelerar/pairar sobre o heliponto, abre o painel centralizado:
+    - **`[1]`** Reparar Casco 100% + Turbo (`40₵`, ou cortesia se estiver com casco cheio/sem créditos).
+    - **`[2]`** Comprar comida/bebida local (`25₵`) → ativa **⚡ OVERCLOCK** (recarga +40% e menor consumo de turbo por 3 minutos) + diálogo exclusivo da `NORA-7`.
+    - **`[3]`** Sair do painel.
+- **8 Caixas-Pretas / Sinais Ocultos (Lore + Créditos):**
+  - 2 por distrito, exibidas como círculos tracejados **`? SINAL`** no Mapa (`M`).
+  - Ao chegar a menos de `360m`, surge o **Radar de Proximidade** no topo da tela acompanhado de sonar sonoro; coletar rende **`+150₵`**, salva no `localStorage` e reproduz a memória dublada pela `NORA-7`.
+- **NORA-7 Contextual & `SYNTH FM 104.9`:**
+  - `NORA-7` reage ao entrar em novos distritos, tempestades elétricas, aproximação de dirigíveis e estado crítico do casco; a locutora da `SYNTH FM 104.9` entra entre músicas com boletins ao vivo sobre clima, trânsito e entregas.
