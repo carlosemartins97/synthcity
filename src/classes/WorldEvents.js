@@ -323,8 +323,10 @@ class WorldEvents {
       this.sirenPhase += dt * 5.2;
       const freq = 660 + Math.sin(this.sirenPhase) * 210;
       const prox = Math.max(0, 1 - dist / 480);
-      const master = window.game.masterVolume * window.game.userMasterVolume;
-      const vol = prox * prox * 0.065 * master;
+      const sfxGain = (window.game && typeof window.game.getSfxGain === 'function')
+        ? (Math.min(window.game.masterVolume, 1) * window.game.getSfxGain())
+        : 1;
+      const vol = prox * prox * 0.065 * sfxGain;
 
       const now = this.sirenCtx.currentTime;
       this.sirenOsc.frequency.setTargetAtTime(freq, now, 0.04);

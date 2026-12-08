@@ -20,6 +20,7 @@ class DialogueSystem {
     this.audioCtx = null;
     this.voiceCache = new Map(); // url -> AudioBuffer
     this.activeSource = null;
+    this.activeGainNode = null;
     this.voicePlaying = false;
     this.voiceLoadToken = 0;
     this.bleepCounter = 0;
@@ -69,8 +70,11 @@ class DialogueSystem {
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(freq + (Math.random() - 0.5) * 35, this.audioCtx.currentTime);
 
-      const master = window.game ? window.game.userMasterVolume : 1;
-      const vol = volume * master;
+      const voicesGain = (window.game && typeof window.game.getVoicesGain === 'function')
+        ? window.game.getVoicesGain()
+        : 1;
+      const vol = volume * voicesGain;
+      if (vol <= 0.0001) return;
       gain.gain.setValueAtTime(vol, this.audioCtx.currentTime);
       gain.gain.exponentialRampToValueAtTime(0.0001, this.audioCtx.currentTime + duration);
 
@@ -145,10 +149,13 @@ class DialogueSystem {
     const source = ctx.createBufferSource();
     source.buffer = audioBuffer;
 
-    const masterVol = window.game ? window.game.userMasterVolume : 1;
+    const voicesGain = (window.game && typeof window.game.getVoicesGain === 'function')
+      ? window.game.getVoicesGain()
+      : 1;
     const outputGain = ctx.createGain();
-    outputGain.gain.value = 1.05 * masterVol;
+    outputGain.gain.value = 1.05 * voicesGain;
     outputGain.connect(ctx.destination);
+    this.activeGainNode = outputGain;
 
     if (filterType === 'robot') {
       // Sleek AI / Robot voice (NORA-7): crisp highpass + short metallic comb delay + subtle shimmer
@@ -241,6 +248,15 @@ class DialogueSystem {
     source.start(0);
   }
 
+  applyLiveVolume() {
+    if (this.activeGainNode && this.audioCtx) {
+      const voicesGain = (window.game && typeof window.game.getVoicesGain === 'function')
+        ? window.game.getVoicesGain()
+        : 1;
+      this.activeGainNode.gain.setTargetAtTime(1.05 * voicesGain, this.audioCtx.currentTime, 0.05);
+    }
+  }
+
   // Fallback to browser Web Speech API if an .mp3 isn't available (e.g. new future language)
   playFallbackSpeech(text, speaker, token) {
     if (typeof window === 'undefined' || !window.speechSynthesis) return;
@@ -249,7 +265,10 @@ class DialogueSystem {
       utter.lang = this.locale;
       utter.pitch = speaker.speechPitch || 1.0;
       utter.rate = speaker.speechRate || 1.05;
-      utter.volume = Math.min(1, window.game ? window.game.userMasterVolume : 1);
+      const voicesGain = (window.game && typeof window.game.getVoicesGain === 'function')
+        ? window.game.getVoicesGain()
+        : 1;
+      utter.volume = Math.min(1, voicesGain);
 
       this.voicePlaying = true;
       this.setRadioDucking(true);

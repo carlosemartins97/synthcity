@@ -417,8 +417,10 @@ class WeatherSystem {
     if (this.audioCtx.state === 'suspended') {
       this.audioCtx.resume().catch(() => {});
     }
-    const master = window.game ? (window.game.masterVolume * window.game.userMasterVolume) : 1;
-    const targetGain = this.rainIntensity * 0.42 * master;
+    const sfxGain = (window.game && typeof window.game.getSfxGain === 'function')
+      ? (Math.min(window.game.masterVolume, 1) * window.game.getSfxGain())
+      : 1;
+    const targetGain = this.rainIntensity * 0.42 * sfxGain;
     const now = this.audioCtx.currentTime;
     this.rainGainNode.gain.setTargetAtTime(targetGain, now, 0.15);
     if (this.rainFilterNode) {
@@ -446,8 +448,11 @@ class WeatherSystem {
     lp.frequency.setValueAtTime(240 + Math.random() * 110, startTime);
     lp.frequency.exponentialRampToValueAtTime(48, startTime + duration);
 
-    const master = window.game ? (window.game.masterVolume * window.game.userMasterVolume) : 1;
-    const peakVol = Math.min(0.95, 0.55 * intensity * master);
+    const sfxGain = (window.game && typeof window.game.getSfxGain === 'function')
+      ? (Math.min(window.game.masterVolume, 1) * window.game.getSfxGain())
+      : 1;
+    const peakVol = Math.min(0.95, 0.55 * intensity * sfxGain);
+    if (peakVol <= 0.001) return;
 
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0.0001, startTime);

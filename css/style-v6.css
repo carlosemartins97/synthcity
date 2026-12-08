@@ -692,9 +692,104 @@ body {
   padding: 5px;
 }
 
-#settings.locked {
-  opacity: 0.5;
+#settings.locked, #settingsStaticGroup.locked {
+  opacity: 0.45;
   pointer-events: none;
+}
+
+.settings-section {
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(0, 255, 247, 0.22);
+}
+
+.settings-section:last-child {
+  border-bottom: none;
+  margin-bottom: 0;
+}
+
+.settings-section-title {
+  font-size: 0.78rem;
+  color: var(--terminalsecondary);
+  text-shadow: 0 0 8px var(--terminalsecondary);
+  margin-bottom: 6px;
+  letter-spacing: 0.06em;
+}
+
+.audio-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+  font-size: 0.82rem;
+}
+
+.audio-slider-row label {
+  width: 145px;
+  flex-shrink: 0;
+}
+
+.neon-slider {
+  flex: 1;
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  background: rgba(0, 255, 247, 0.16);
+  border: 1px solid rgba(0, 255, 247, 0.55);
+  outline: none;
+  cursor: pointer;
+}
+
+.neon-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  background: var(--terminalprimary);
+  box-shadow: 0 0 10px var(--terminalprimary);
+  cursor: pointer;
+}
+
+.neon-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  background: var(--terminalprimary);
+  border: none;
+  box-shadow: 0 0 10px var(--terminalprimary);
+  cursor: pointer;
+}
+
+.slider-val {
+  width: 42px;
+  text-align: right;
+  font-size: 0.8rem;
+}
+
+.audio-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.settings-btn {
+  cursor: pointer;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.76rem;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  background: transparent;
+  color: var(--terminalprimary);
+  border: 1px solid rgba(0, 255, 247, 0.65);
+}
+
+.settings-btn:hover {
+  background: rgba(0, 255, 247, 0.16);
+}
+
+.settings-btn.muted {
+  color: #fe435f;
+  border-color: #fe435f;
+  background: rgba(254, 67, 95, 0.16);
 }
 
 .tCol {
@@ -717,7 +812,7 @@ body {
 }
 
 .leftCol {
-  width:540px;
+  width:460px;
 }
 
 @media only screen and (max-width: 850px) {

@@ -637,10 +637,14 @@ class PlayerCar {
 
     /*--- UPDATE AUDIO ---*/
 
+    const sfxGain = (window.game && typeof window.game.getSfxGain === 'function')
+      ? window.game.getSfxGain()
+      : 1;
+
     if (this.soundWind) {
-      const windVol = this.turboActive
+      const windVol = (this.turboActive
         ? 1.0
-        : this.clamp(speedLen - this.walk_speed * 0.7, 0, 0.85);
+        : this.clamp(speedLen - this.walk_speed * 0.7, 0, 0.85)) * sfxGain;
       this.soundWind.setVolume(windVol);
       if (this.soundWind.buffer && typeof this.soundWind.setPlaybackRate === 'function') {
         const targetRate = this.turboActive ? 1.38 : 1.0 + this.clamp(speedLen * 0.08, 0, 0.2);
@@ -650,7 +654,7 @@ class PlayerCar {
     if (this.soundStress) {
       const turnStress = Math.max(Math.abs(this.car_dir_v), Math.abs(this.car_pitch_v)) * 40;
       const turboStress = this.turboActive ? 0.55 : 0;
-      this.soundStress.setVolume(this.clamp(Math.max(turnStress, turboStress), 0, 1));
+      this.soundStress.setVolume(this.clamp(Math.max(turnStress, turboStress), 0, 1) * sfxGain);
     }
 
     /*--- UPDATE HUD ---*/
@@ -821,7 +825,10 @@ class PlayerCar {
     if (this.soundCrash && (now - this.lastBounceTime > 350)) {
       this.lastBounceTime = now;
       if (this.soundCrash.isPlaying) this.soundCrash.stop();
-      this.soundCrash.setVolume(0.55);
+      const sfxGain = (window.game && typeof window.game.getSfxGain === 'function')
+        ? window.game.getSfxGain()
+        : 1;
+      this.soundCrash.setVolume(0.55 * sfxGain);
       this.soundCrash.play();
     }
   }

@@ -37,95 +37,125 @@
             </div>
           </div>
         </div>
-        <div class="tCol rightCol" style="width:calc(100% - 540px)">
-          <div class="tRow" style="height:25%">
+        <div class="tCol rightCol" style="width:calc(100% - 460px)">
+          <div class="tRow" style="height:14%">
             <div class="tHeader">#Resources</div>
             <div id="resources">&gt;&gt; No resources queued</div>
           </div>
-          <div class="tRow" style="height:25%">
-            <div class="tHeader">#Settings</div>
+          <div class="tRow" style="height:54%">
+            <div class="tHeader">#Settings &amp; Audio Mixer</div>
             <div id="settings" style="display: none;">
-              <div id="settingsLockMessage" class="g1" style="display:none; margin-bottom:10px;">
-                >> Settings locked: refresh page to unlock
+              <div class="settings-section">
+                <div class="settings-section-title">&gt; AUDIO MIXER</div>
+                <div class="audio-slider-row">
+                  <label for="volMaster">GERAL (MASTER)</label>
+                  <input type="range" id="volMaster" class="neon-slider" min="0" max="100" value="100">
+                  <span id="volMasterVal" class="slider-val c1">100%</span>
+                </div>
+                <div class="audio-slider-row">
+                  <label for="volRadio">RÁDIO / MÚSICA</label>
+                  <input type="range" id="volRadio" class="neon-slider" min="0" max="100" value="100">
+                  <span id="volRadioVal" class="slider-val c2">100%</span>
+                </div>
+                <div class="audio-slider-row">
+                  <label for="volVoices">VOZES / FALAS</label>
+                  <input type="range" id="volVoices" class="neon-slider" min="0" max="100" value="100">
+                  <span id="volVoicesVal" class="slider-val c3">100%</span>
+                </div>
+                <div class="audio-slider-row">
+                  <label for="volSfx">EFEITOS / CLIMA</label>
+                  <input type="range" id="volSfx" class="neon-slider" min="0" max="100" value="100">
+                  <span id="volSfxVal" class="slider-val c4">100%</span>
+                </div>
+                <div class="audio-actions">
+                  <button type="button" id="audioMuteBtn" class="settings-btn">[MUTE ALL]</button>
+                  <button type="button" id="audioResetBtn" class="settings-btn">[RESET PADRÃO]</button>
+                </div>
               </div>
-              <div style="margin-bottom: 5px;">
-                <span>Mode:</span>
-                <label class="formCheckContainer">
-                  <input type="radio" checked="checked" name="settingsMode" value="drive">
-                  <span class="checkmark">[Drive]</span>
-                </label>
-                <label class="formCheckContainer">
-                  <input type="radio" name="settingsMode" value="freeroam">
-                  <span class="checkmark">[Freeroam]</span>
-                </label>
-              </div>
-              <div style="margin-bottom: 5px;">
-                <span>World Map:</span>
-                <span class="c1">[SYNTHCITY CANONICAL #9746]</span>
-              </div>
-              <div style="margin-bottom: 5px;">
-                <span>Render Scaling:</span>
-                <label class="formCheckContainer">
-                  <input type="radio" checked="checked" name="settingsRenderScaling" value="1">
-                  <span class="checkmark">[1.0x]</span>
-                </label>
-                <label class="formCheckContainer">
-                  <input type="radio" name="settingsRenderScaling" value="1.5">
-                  <span class="checkmark">[1.5x]</span>
-                </label>
-                <label class="formCheckContainer">
-                  <input type="radio" name="settingsRenderScaling" value="2">
-                  <span class="checkmark">[2.0x]</span>
-                </label>
-              </div>
-              <div id="settingsWindshieldShaderContainer" style="margin-bottom: 5px;">
-                <span>Windshield FX:</span>
-                <label class="formCheckContainer">
-                  <input type="radio" checked="checked" name="settingsWindshieldShader" value="simple">
-                  <span class="checkmark">[Simple]</span>
-                </label>
-                <label class="formCheckContainer">
-                  <input type="radio" name="settingsWindshieldShader" value="advanced">
-                  <span class="checkmark">[Advanced]</span>
-                </label>
-              </div>
-              <div style="margin-bottom: 5px;">
-                <span>Time:</span>
-                <label class="formCheckContainer">
-                  <input type="radio" checked="checked" name="settingsTimeMode" value="dynamic">
-                  <span class="checkmark">[Dynamic]</span>
-                </label>
-                <label class="formCheckContainer">
-                  <input type="radio" name="settingsTimeMode" value="night">
-                  <span class="checkmark">[Night]</span>
-                </label>
-                <label class="formCheckContainer">
-                  <input type="radio" name="settingsTimeMode" value="day">
-                  <span class="checkmark">[Day]</span>
-                </label>
-              </div>
-              <div style="margin-bottom: 5px;">
-                <span>Weather:</span>
-                <label class="formCheckContainer">
-                  <input type="radio" checked="checked" name="settingsWeatherMode" value="dynamic">
-                  <span class="checkmark">[Dynamic]</span>
-                </label>
-                <label class="formCheckContainer">
-                  <input type="radio" name="settingsWeatherMode" value="clear">
-                  <span class="checkmark">[Clear]</span>
-                </label>
-                <label class="formCheckContainer">
-                  <input type="radio" name="settingsWeatherMode" value="rain">
-                  <span class="checkmark">[Rain]</span>
-                </label>
-                <label class="formCheckContainer">
-                  <input type="radio" name="settingsWeatherMode" value="storm">
-                  <span class="checkmark">[Storm]</span>
-                </label>
+
+              <div class="settings-section">
+                <div class="settings-section-title">&gt; AMBIENTE &amp; SISTEMA</div>
+                <div style="margin-bottom: 5px;">
+                  <span>World Map:</span>
+                  <span class="c1">[SYNTHCITY 6KM #9746]</span>
+                </div>
+                <div style="margin-bottom: 5px;">
+                  <span>Time:</span>
+                  <label class="formCheckContainer">
+                    <input type="radio" checked="checked" name="settingsTimeMode" value="dynamic">
+                    <span class="checkmark">[Dynamic]</span>
+                  </label>
+                  <label class="formCheckContainer">
+                    <input type="radio" name="settingsTimeMode" value="night">
+                    <span class="checkmark">[Night]</span>
+                  </label>
+                  <label class="formCheckContainer">
+                    <input type="radio" name="settingsTimeMode" value="day">
+                    <span class="checkmark">[Day]</span>
+                  </label>
+                </div>
+                <div style="margin-bottom: 5px;">
+                  <span>Weather:</span>
+                  <label class="formCheckContainer">
+                    <input type="radio" checked="checked" name="settingsWeatherMode" value="dynamic">
+                    <span class="checkmark">[Dynamic]</span>
+                  </label>
+                  <label class="formCheckContainer">
+                    <input type="radio" name="settingsWeatherMode" value="clear">
+                    <span class="checkmark">[Clear]</span>
+                  </label>
+                  <label class="formCheckContainer">
+                    <input type="radio" name="settingsWeatherMode" value="rain">
+                    <span class="checkmark">[Rain]</span>
+                  </label>
+                  <label class="formCheckContainer">
+                    <input type="radio" name="settingsWeatherMode" value="storm">
+                    <span class="checkmark">[Storm]</span>
+                  </label>
+                </div>
+                <div id="settingsStaticGroup">
+                  <div style="margin-bottom: 5px;">
+                    <span>Mode:</span>
+                    <label class="formCheckContainer">
+                      <input type="radio" checked="checked" name="settingsMode" value="drive">
+                      <span class="checkmark">[Drive]</span>
+                    </label>
+                    <label class="formCheckContainer">
+                      <input type="radio" name="settingsMode" value="freeroam">
+                      <span class="checkmark">[Freeroam]</span>
+                    </label>
+                  </div>
+                  <div style="margin-bottom: 5px;">
+                    <span>Render Scaling:</span>
+                    <label class="formCheckContainer">
+                      <input type="radio" checked="checked" name="settingsRenderScaling" value="1">
+                      <span class="checkmark">[1.0x]</span>
+                    </label>
+                    <label class="formCheckContainer">
+                      <input type="radio" name="settingsRenderScaling" value="1.5">
+                      <span class="checkmark">[1.5x]</span>
+                    </label>
+                    <label class="formCheckContainer">
+                      <input type="radio" name="settingsRenderScaling" value="2">
+                      <span class="checkmark">[2.0x]</span>
+                    </label>
+                  </div>
+                  <div id="settingsWindshieldShaderContainer" style="margin-bottom: 5px;">
+                    <span>Windshield FX:</span>
+                    <label class="formCheckContainer">
+                      <input type="radio" checked="checked" name="settingsWindshieldShader" value="simple">
+                      <span class="checkmark">[Simple]</span>
+                    </label>
+                    <label class="formCheckContainer">
+                      <input type="radio" name="settingsWindshieldShader" value="advanced">
+                      <span class="checkmark">[Advanced]</span>
+                    </label>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
-          <div class="tRow" style="height:25%">
+          <div class="tRow" style="height:24%">
             <div class="tHeader">#Controls</div>
             <div id="controls">&gt;&gt; No program loaded</div>
           </div>
@@ -253,7 +283,7 @@
     <script src="js/ui-v3.js"></script>
     <script src="js/alea.js"></script>
 		<script src="js/proc-noise.js"></script>
-    <script src="dist/main.17f0e6b03972ed3613f3.js" async></script>
+    <script src="dist/main.b6b1c3f531940d713bdd.js" async></script>
 
   </body>
 </html>

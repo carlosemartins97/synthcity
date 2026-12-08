@@ -60,12 +60,62 @@ var colorClass = 'c1';
 
 window.onload = function() {
 
-  // enter button
+  // enter button (only lock static startup options; Audio Mixer, Time & Weather remain live!)
   const enterBtn = document.getElementById( 'enterBtn' );
   enterBtn.addEventListener( 'click', function(){
-    $('#settings').addClass('locked');
-    $('#settingsLockMessage').show();
-  }, false ); 
+    $('#settingsStaticGroup').addClass('locked');
+  }, false );
+
+  // Live Audio Mixer controls (synced with window.game.audioSettings & localStorage)
+  window.syncAudioSettingsUI = function(cfg) {
+    if (!cfg) return;
+    const m = Math.round(cfg.master * 100);
+    const r = Math.round(cfg.radio * 100);
+    const v = Math.round(cfg.voices * 100);
+    const s = Math.round(cfg.sfx * 100);
+    $('#volMaster').val(m); $('#volMasterVal').text(m + '%');
+    $('#volRadio').val(r);  $('#volRadioVal').text(r + '%');
+    $('#volVoices').val(v); $('#volVoicesVal').text(v + '%');
+    $('#volSfx').val(s);    $('#volSfxVal').text(s + '%');
+    $('#audioMuteBtn')
+      .toggleClass('muted', !!cfg.muted)
+      .text(cfg.muted ? '[UNMUTE ALL]' : '[MUTE ALL]');
+  };
+
+  if (window.game && window.game.audioSettings) {
+    window.syncAudioSettingsUI(window.game.audioSettings);
+  }
+
+  $('#volMaster').on('input', function() {
+    const val = parseInt(this.value, 10) / 100;
+    $('#volMasterVal').text(this.value + '%');
+    if (window.game) window.game.setAudioSetting('master', val);
+  });
+  $('#volRadio').on('input', function() {
+    const val = parseInt(this.value, 10) / 100;
+    $('#volRadioVal').text(this.value + '%');
+    if (window.game) window.game.setAudioSetting('radio', val);
+  });
+  $('#volVoices').on('input', function() {
+    const val = parseInt(this.value, 10) / 100;
+    $('#volVoicesVal').text(this.value + '%');
+    if (window.game) window.game.setAudioSetting('voices', val);
+  });
+  $('#volSfx').on('input', function() {
+    const val = parseInt(this.value, 10) / 100;
+    $('#volSfxVal').text(this.value + '%');
+    if (window.game) window.game.setAudioSetting('sfx', val);
+  });
+  $('#audioMuteBtn').on('click', function() {
+    if (window.game) {
+      window.game.setAudioSetting('muted', !window.game.audioSettings.muted);
+    }
+  });
+  $('#audioResetBtn').on('click', function() {
+    if (window.game) {
+      window.game.resetAudioSettings();
+    }
+  });
 
   // settings form
 
@@ -98,11 +148,19 @@ window.onload = function() {
   $('input[name=settingsTimeMode]').change(function(){
     let val = $( 'input[name=settingsTimeMode]:checked' ).val();
     window.userSettings.timeMode = val;
+    if (window.game && window.game.weather) {
+      window.game.weather.timeMode = val;
+      window.game.weather.updateHud();
+    }
   });
 
   $('input[name=settingsWeatherMode]').change(function(){
     let val = $( 'input[name=settingsWeatherMode]:checked' ).val();
     window.userSettings.weatherMode = val;
+    if (window.game && window.game.weather) {
+      window.game.weather.weatherMode = val;
+      window.game.weather.updateHud();
+    }
   });
 
   // terminal: start loading immediately (auto-launches into city when ready)

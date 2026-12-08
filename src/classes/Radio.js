@@ -11,7 +11,7 @@ class Radio {
     this.controller = params.controller;
 
     this.baseVolume = 0.5;
-    this.userVolume = 1.0;       // independent radio volume controlled by +/- (0..1)
+    this.userVolume = (window.game && window.game.audioSettings) ? window.game.audioSettings.radio : 1.0;
     this.duckMultiplier = 1.0;   // set to 0.38 while comms dialogue is speaking
 
     this.audioLoader = new AudioLoader();
@@ -169,8 +169,12 @@ class Radio {
       volChanged = true;
     }
     if (volChanged) {
-      this.applyVolume();
-      this.updateVolumeHud();
+      if (window.game && typeof window.game.setAudioSetting === 'function') {
+        window.game.setAudioSetting('radio', this.userVolume);
+      } else {
+        this.applyVolume();
+        this.updateVolumeHud();
+      }
     }
 
     // switch radio station (B)
@@ -238,7 +242,10 @@ class Radio {
   }
 
   getEffectiveVolume() {
-    return this.baseVolume * this.userVolume * this.duckMultiplier;
+    const radioGain = (window.game && typeof window.game.getRadioGain === 'function')
+      ? window.game.getRadioGain()
+      : this.userVolume;
+    return this.baseVolume * radioGain * this.duckMultiplier;
   }
 
   setDucking(ducked) {

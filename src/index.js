@@ -90,11 +90,13 @@ class Game {
       this.clickToEngage.addEventListener('click', engageHandler, false);
     }
 
-    // fade in / volume
+    // fade in / audio mixer (persisted in localStorage)
 
     this.canvasOpacity = 0;
     this.masterVolume = 0;
     this.userMasterVolume = 1;
+    this.audioSettings = this.loadAudioSettings();
+    this.sfxAmbientLoops = []; // Three.js Audio loops scaled by getSfxGain()
 
     // launch button
 
@@ -115,6 +117,94 @@ class Game {
 
   }
 
+  loadAudioSettings() {
+    const defaults = { master: 1.0, radio: 1.0, voices: 1.0, sfx: 1.0, muted: false };
+    try {
+      const raw = window.localStorage.getItem('synthcity_audio_v1');
+      if (!raw) return defaults;
+      const parsed = JSON.parse(raw);
+      return {
+        master: typeof parsed.master === 'number' ? Math.max(0, Math.min(1, parsed.master)) : 1.0,
+        radio: typeof parsed.radio === 'number' ? Math.max(0, Math.min(1, parsed.radio)) : 1.0,
+        voices: typeof parsed.voices === 'number' ? Math.max(0, Math.min(1, parsed.voices)) : 1.0,
+        sfx: typeof parsed.sfx === 'number' ? Math.max(0, Math.min(1, parsed.sfx)) : 1.0,
+        muted: !!parsed.muted
+      };
+    } catch (e) {
+      return defaults;
+    }
+  }
+
+  saveAudioSettings() {
+    try {
+      window.localStorage.setItem('synthcity_audio_v1', JSON.stringify(this.audioSettings));
+    } catch (e) {}
+  }
+
+  getMasterGain() {
+    return this.audioSettings.muted ? 0 : this.audioSettings.master;
+  }
+
+  getRadioGain() {
+    return this.getMasterGain() * this.audioSettings.radio;
+  }
+
+  getVoicesGain() {
+    return this.getMasterGain() * this.audioSettings.voices;
+  }
+
+  getSfxGain() {
+    return this.getMasterGain() * this.audioSettings.sfx;
+  }
+
+  setAudioSetting(key, value) {
+    if (!this.audioSettings.hasOwnProperty(key)) return;
+    if (key === 'muted') {
+      this.audioSettings.muted = !!value;
+    } else {
+      this.audioSettings[key] = Math.max(0, Math.min(1, parseFloat(value)));
+    }
+    this.saveAudioSettings();
+    this.applyAudioSettings();
+  }
+
+  resetAudioSettings() {
+    this.audioSettings = { master: 1.0, radio: 1.0, voices: 1.0, sfx: 1.0, muted: false };
+    this.saveAudioSettings();
+    this.applyAudioSettings();
+  }
+
+  applyAudioSettings() {
+    // Sync Radio volume & HUD
+    if (this.radio) {
+      this.radio.userVolume = this.audioSettings.radio;
+      this.radio.applyVolume();
+      this.radio.updateVolumeHud();
+    }
+    // Sync active voice gain
+    if (this.dialogue && typeof this.dialogue.applyLiveVolume === 'function') {
+      this.dialogue.applyLiveVolume();
+    }
+    // Sync rain audio
+    if (this.weather && typeof this.weather.updateRainAudio === 'function') {
+      this.weather.updateRainAudio();
+    }
+    // Sync ambient Three.js SFX loops
+    const sfxGain = this.getSfxGain();
+    for (let i = 0; i < this.sfxAmbientLoops.length; i++) {
+      this.sfxAmbientLoops[i].setVolume(sfxGain);
+    }
+    if (this.player) {
+      if (this.player.soundChimeUp) this.player.soundChimeUp.setVolume(sfxGain);
+      if (this.player.soundChimeDown) this.player.soundChimeDown.setVolume(sfxGain);
+      if (this.player.soundCrash) this.player.soundCrash.setVolume(sfxGain * 0.55);
+    }
+    // Sync Esc settings UI sliders if open
+    if (typeof window.syncAudioSettingsUI === 'function') {
+      window.syncAudioSettingsUI(this.audioSettings);
+    }
+  }
+
   load() {
 
     this.assets = new AssetManager();
@@ -133,7 +223,11 @@ class Game {
     window.showCredits();
 
     // show resume button in terminal (accessible via Esc)
-    document.getElementById('enterBtn').style.display = 'block';
+    const btn = document.getElementById('enterBtn');
+    if (btn) {
+      btn.style.display = 'block';
+      btn.textContent = '>> RESUME FLIGHT <<';
+    }
 
     // Auto-enter the city immediately without requiring a click on Launch
     this.init();
@@ -440,8 +534,9 @@ class Game {
         this.audioLoader.load( 'assets/sounds/traffic_ambient.wav', function( buffer ) {
           soundTrafficAmbient.setBuffer( buffer );
           soundTrafficAmbient.setLoop(true);
-          soundTrafficAmbient.setVolume(1);
+          soundTrafficAmbient.setVolume(self.getSfxGain());
           soundTrafficAmbient.play();
+          self.sfxAmbientLoops.push(soundTrafficAmbient);
         });
         // car sounds
         if ( this.settings.mode == 'drive' ) {
@@ -449,8 +544,9 @@ class Game {
           this.audioLoader.load( 'assets/sounds/car_ambient.wav', function( buffer ) {
             soundCarAmbient.setBuffer( buffer );
             soundCarAmbient.setLoop(true);
-            soundCarAmbient.setVolume(1);
+            soundCarAmbient.setVolume(self.getSfxGain());
             soundCarAmbient.play();
+            self.sfxAmbientLoops.push(soundCarAmbient);
           });
           const soundCarWind = new Audio( this.audioListener );
           this.audioLoader.load( 'assets/sounds/car_wind.wav', function( buffer ) {
@@ -472,21 +568,21 @@ class Game {
           this.audioLoader.load( 'assets/sounds/chime_up.wav', function( buffer ) {
             soundCarChimeUp.setBuffer( buffer );
             soundCarChimeUp.setLoop(false);
-            soundCarChimeUp.setVolume(1);
+            soundCarChimeUp.setVolume(self.getSfxGain());
             self.player.soundChimeUp = soundCarChimeUp;
           });
           const soundCarChimeDown = new Audio( this.audioListener );
           this.audioLoader.load( 'assets/sounds/chime_down.wav', function( buffer ) {
             soundCarChimeDown.setBuffer( buffer );
             soundCarChimeDown.setLoop(false);
-            soundCarChimeDown.setVolume(1);
+            soundCarChimeDown.setVolume(self.getSfxGain());
             self.player.soundChimeDown = soundCarChimeDown;
           });
           const soundCarCrash = new Audio( this.audioListener );
           this.audioLoader.load( 'assets/sounds/crash.wav', function( buffer ) {
             soundCarCrash.setBuffer( buffer );
             soundCarCrash.setLoop(false);
-            soundCarCrash.setVolume(1);
+            soundCarCrash.setVolume(self.getSfxGain() * 0.55);
             self.player.soundCrash = soundCarCrash;
           });
         }
