@@ -276,10 +276,7 @@ class Game {
       }, 460);
     }
 
-    this.blocker.style.backgroundColor = '#25004bb9';
     this.blocker.classList.add('hide');
-    const staticGroup = document.getElementById('settingsStaticGroup');
-    if (staticGroup) staticGroup.classList.add('locked');
 
     this.initAudio();
     this.masterVolume = 1;
@@ -299,23 +296,7 @@ class Game {
   }
 
   onLoad() {
-    // Prepare Esc settings terminal in background
-    window.setColor('c2');
-    window.newLine();
-    window.newLine();
-    window.write('>> boot sequence complete', 0, 0, null);
-    window.showCredits();
-
-    const btn = document.getElementById('enterBtn');
-    if (btn) {
-      btn.style.display = 'block';
-      btn.textContent = '>> RESUME FLIGHT <<';
-    }
-
-    this.blocker.style.backgroundColor = '#25004bb9';
     this.blocker.classList.add('hide');
-    const staticGroup = document.getElementById('settingsStaticGroup');
-    if (staticGroup) staticGroup.classList.add('locked');
 
     // Run staged async boot: WebGL setup -> 100% 1,600-block prebuild -> VRAM & Shader compile -> Bloom warmup!
     this.runStagedBoot();
@@ -1040,10 +1021,7 @@ class Game {
       return;
     }
     this.initAudio();
-    this.blocker.style.backgroundColor = '#25004bb9';
     this.blocker.classList.add('hide');
-    const staticGroup = document.getElementById('settingsStaticGroup');
-    if (staticGroup) staticGroup.classList.add('locked');
     if (this.clickToEngage) this.clickToEngage.style.display = 'none';
     if (this.courier) this.courier.flushPendingIntro();
     if (this.mapSystem && this.mapSystem.isOpen) {

@@ -21,7 +21,7 @@
 
     <script src="https://code.jquery.com/jquery-3.7.1.min.js" integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo=" crossorigin="anonymous"></script>
 
-    <link rel="stylesheet" href="css/style-v6.css?v=20261208e">
+    <link rel="stylesheet" href="css/style-v6.css?v=20261208f">
 
   </head>
 
@@ -48,112 +48,79 @@
       </div>
     </div>
 
-    <div id="blocker" class="hide" style="background-color:#25004bb9;">
-      <div id="container">
-        <div class="tCol leftCol">
-          <div class="tRow" style="height:100%;">
-            <div class="tHeader">&gt;Terminal</div>
-            <div id="terminal">
-              <span id="cursor">&#9619;</span>
-            </div>
+    <div id="blocker" class="hide">
+      <div class="boot-box pause-box">
+        <div class="pause-header">
+          <div>
+            <div class="boot-tag">SISTEMA PAUSADO // CONFIGURAÇÕES</div>
+            <div class="boot-title pause-title">SYNTHCITY</div>
           </div>
+          <span class="pause-esc-hint">[ESC]</span>
         </div>
-        <div class="tCol rightCol" style="width:calc(100% - 460px)">
-          <div class="tRow" style="height:14%">
-            <div class="tHeader">#Resources</div>
-            <div id="resources">&gt;&gt; No resources queued</div>
-          </div>
-          <div class="tRow" style="height:54%">
-            <div class="tHeader">#Settings &amp; Audio Mixer</div>
-            <div id="settings" style="display: none;">
-              <div class="settings-section">
-                <div class="settings-section-title">&gt; AUDIO MIXER</div>
-                <div class="audio-slider-row">
-                  <label for="volMaster">GERAL (MASTER)</label>
-                  <input type="range" id="volMaster" class="neon-slider" min="0" max="100" value="50">
-                  <span id="volMasterVal" class="slider-val c1">50%</span>
-                </div>
-                <div class="audio-slider-row">
-                  <label for="volRadio">RÁDIO / MÚSICA</label>
-                  <input type="range" id="volRadio" class="neon-slider" min="0" max="100" value="50">
-                  <span id="volRadioVal" class="slider-val c2">50%</span>
-                </div>
-                <div class="audio-slider-row">
-                  <label for="volVoices">VOZES / FALAS</label>
-                  <input type="range" id="volVoices" class="neon-slider" min="0" max="100" value="50">
-                  <span id="volVoicesVal" class="slider-val c3">50%</span>
-                </div>
-                <div class="audio-slider-row">
-                  <label for="volSfx">EFEITOS / CLIMA</label>
-                  <input type="range" id="volSfx" class="neon-slider" min="0" max="100" value="50">
-                  <span id="volSfxVal" class="slider-val c4">50%</span>
-                </div>
-                <div class="audio-actions">
-                  <button type="button" id="audioMuteBtn" class="settings-btn">[MUTE ALL]</button>
-                  <button type="button" id="audioResetBtn" class="settings-btn">[RESET PADRÃO]</button>
-                </div>
-              </div>
 
-              <div class="settings-section">
-                <div class="settings-section-title">&gt; AMBIENTE &amp; SISTEMA</div>
-                <div style="margin-bottom: 5px;">
-                  <span>World Map:</span>
-                  <span class="c1">[SYNTHCITY 6KM #9746]</span>
-                </div>
-                <div style="margin-bottom: 5px;">
-                  <span>Ciclo Dia/Clima:</span>
-                  <span class="c1">[DINÂMICO PADRÃO]</span>
-                </div>
-                <div style="margin-bottom: 5px;">
-                  <span>Qualidade / Escala:</span>
-                  <label class="formCheckContainer">
-                    <input type="radio" name="settingsRenderScaling" value="0.75">
-                    <span class="checkmark">[0.75x Leve]</span>
-                  </label>
-                  <label class="formCheckContainer">
-                    <input type="radio" checked="checked" name="settingsRenderScaling" value="1">
-                    <span class="checkmark">[1.0x Padrão]</span>
-                  </label>
-                  <label class="formCheckContainer">
-                    <input type="radio" name="settingsRenderScaling" value="1.35">
-                    <span class="checkmark">[1.35x Ultra]</span>
-                  </label>
-                </div>
-                <div id="settingsStaticGroup">
-                  <div style="margin-bottom: 5px;">
-                    <span>Mode:</span>
-                    <label class="formCheckContainer">
-                      <input type="radio" checked="checked" name="settingsMode" value="drive">
-                      <span class="checkmark">[Drive]</span>
-                    </label>
-                    <label class="formCheckContainer">
-                      <input type="radio" name="settingsMode" value="freeroam">
-                      <span class="checkmark">[Freeroam]</span>
-                    </label>
-                  </div>
-                  <div id="settingsWindshieldShaderContainer" style="margin-bottom: 5px;">
-                    <span>Windshield FX:</span>
-                    <label class="formCheckContainer">
-                      <input type="radio" checked="checked" name="settingsWindshieldShader" value="simple">
-                      <span class="checkmark">[Simple]</span>
-                    </label>
-                    <label class="formCheckContainer">
-                      <input type="radio" name="settingsWindshieldShader" value="advanced">
-                      <span class="checkmark">[Advanced]</span>
-                    </label>
-                  </div>
-                </div>
-              </div>
-            </div>
+        <div class="pause-section">
+          <div class="pause-section-title">&gt; ÁUDIO</div>
+          <div class="audio-slider-row">
+            <label for="volMaster">GERAL</label>
+            <input type="range" id="volMaster" class="neon-slider" min="0" max="100" value="50">
+            <span id="volMasterVal" class="slider-val c1">50%</span>
           </div>
-          <div class="tRow" style="height:24%">
-            <div class="tHeader">#Controls</div>
-            <div id="controls">&gt;&gt; No program loaded</div>
+          <div class="audio-slider-row">
+            <label for="volRadio">RÁDIO / MÚSICA</label>
+            <input type="range" id="volRadio" class="neon-slider" min="0" max="100" value="50">
+            <span id="volRadioVal" class="slider-val c2">50%</span>
           </div>
-          <div class="tRow" style="height:32px;">
-            <button id="enterBtn" style="display:none;">&gt;&gt;Launch&lt;&lt;</button>
+          <div class="audio-slider-row">
+            <label for="volVoices">VOZES / FALAS</label>
+            <input type="range" id="volVoices" class="neon-slider" min="0" max="100" value="50">
+            <span id="volVoicesVal" class="slider-val c3">50%</span>
+          </div>
+          <div class="audio-slider-row">
+            <label for="volSfx">EFEITOS / CLIMA</label>
+            <input type="range" id="volSfx" class="neon-slider" min="0" max="100" value="50">
+            <span id="volSfxVal" class="slider-val c4">50%</span>
+          </div>
+          <div class="audio-actions">
+            <button type="button" id="audioMuteBtn" class="settings-btn">[SILENCIAR TUDO]</button>
+            <button type="button" id="audioResetBtn" class="settings-btn">[PADRÃO 50%]</button>
           </div>
         </div>
+
+        <div class="pause-section">
+          <div class="pause-section-title">&gt; QUALIDADE</div>
+          <div class="quality-group">
+            <label class="quality-pill">
+              <input type="radio" name="settingsRenderScaling" value="0.75">
+              <span>LEVE</span>
+            </label>
+            <label class="quality-pill">
+              <input type="radio" checked="checked" name="settingsRenderScaling" value="1">
+              <span>MÉDIO</span>
+            </label>
+            <label class="quality-pill">
+              <input type="radio" name="settingsRenderScaling" value="1.35">
+              <span>ULTRA</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="pause-section">
+          <div class="pause-section-title">&gt; ATALHOS</div>
+          <div class="pause-controls-grid">
+            <div><span class="key-tag">WASD</span> PILOTAR</div>
+            <div><span class="key-tag">SPACE / CTRL</span> ALTITUDE</div>
+            <div><span class="key-tag">SHIFT</span> TURBO</div>
+            <div><span class="key-tag">X</span> AUTOPILOT</div>
+            <div><span class="key-tag">V / C</span> CÂMERA</div>
+            <div><span class="key-tag">L</span> FAROL</div>
+            <div><span class="key-tag">M / N</span> MAPA &amp; ROTA</div>
+            <div><span class="key-tag">B / [ ] / P</span> RÁDIO FM</div>
+            <div><span class="key-tag">F</span> AVANÇAR FALA</div>
+            <div><span class="key-tag">1 / 2 / 3</span> ESCOLHA &amp; DOCA</div>
+          </div>
+        </div>
+
+        <button id="enterBtn" class="boot-start-btn pause-resume-btn">[ RETOMAR VOO ]</button>
       </div>
     </div>
 
@@ -303,10 +270,10 @@
 
     <canvas id="canvas" style="opacity:0;"></canvas>
     
-    <script src="js/ui-v3.js?v=20261208e"></script>
+    <script src="js/ui-v3.js?v=20261208f"></script>
     <script src="js/alea.js"></script>
 		<script src="js/proc-noise.js"></script>
-    <script src="dist/main.4fdf6f0f59714b9aa035.js" async></script>
+    <script src="dist/main.aecdbcb1c9eacb24c4fd.js" async></script>
 
   </body>
 </html>

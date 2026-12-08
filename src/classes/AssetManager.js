@@ -47,7 +47,6 @@ class AssetManager {
 
     this.loadingManager = new LoadingManager();
     this.loadingManager.onProgress = function ( url, itemsLoaded, itemsTotal ) {
-      window.writeAsset(url, itemsLoaded, itemsTotal);
       if (window.game && typeof window.game.onAssetProgress === 'function') {
         window.game.onAssetProgress(url, itemsLoaded, itemsTotal);
       }

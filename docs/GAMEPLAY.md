@@ -26,7 +26,7 @@ Guia completo de controles, mecânicas de voo, câmera, turbo, colisões, clima/
 | `[` / `]` | Música anterior / próxima faixa no rádio |
 | `P` | Pausar / retomar música |
 | `+` / `-` | Aumentar / diminuir **volume apenas da Rádio** (sincronizado com o Mixer em `Esc`) |
-| `Esc` | Abrir **Menu de Configurações, Audio Mixer & Qualidade/Escala** (`0.75x / 1.0x / 1.35x`) |
+| `Esc` | Abrir **Menu de Configurações** (Mixer de Áudio, Qualidade **`Leve` / `Médio` / `Ultra`** e Atalhos) |
 
 ---
 

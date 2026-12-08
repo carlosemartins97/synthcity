@@ -79,7 +79,7 @@ synthcity/
    - **Contagem fixa de luzes na cena:** `5` `cityLights` + `1` `PointLight` compartilhada entre os 4 Sky-Docks (controlada por `intensity` sem alterar `.visible`) + `1` `SpotLight` do farol (mantido `visible = true`, `intensity = 0` de dia/desligado) + halos aditivos nas viaturas policiais. Isso garante que `NUM_POINT_LIGHTS` e `NUM_SPOT_LIGHTS` nunca mudem no GLSL, eliminando recompilações de shaders em voo.
    - **Draw Calls:** rastros luminosos de todo o tráfego consolidados em **2 `InstancedMesh` globais** (`GeneratorItem_Traffic.js`); geometria estática de cada lojinha Sky-Dock unificada com `mergeGeometries` + *distance culling* acima de `950m`.
    - **CPU & Memória:** `Collider` em `O(1)` (*swap-and-pop*) com `Matrix4`/`Sphere` pré-alocados; raycasts do Autopilot reduzidos e cacheados a cada 2 frames; minimapa limitado a ~24 FPS sem `shadowBlur`; partículas de chuva usando `setDrawRange`; e áudio unificado no `AudioContext` global do Three.js.
-   - **Escala de Render (DPR):** cap automático do `devicePixelRatio` base em `1.5` com seletor ao vivo no menu `Esc` (`0.75x Leve`, `1.0x Padrão`, `1.35x Ultra`) salvo em `localStorage`.
+   - **Escala de Render (DPR):** cap automático do `devicePixelRatio` base em `1.5` com seletor ao vivo no menu `Esc` (`Leve`, `Médio`, `Ultra`) salvo em `localStorage`.
 
 ---
 
