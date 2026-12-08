@@ -32,6 +32,7 @@ Registro das melhorias planejadas e implementadas neste fork para tornar o **Syn
 - [x] **Áudio Climático Procedural:** som contínuo de chuva proporcional à intensidade e som de trovão sincronizado com os relâmpagos via Web Audio API.
 - [x] **Rádio Aprimorado:** 3 estações temáticas (`ALL MIX`, `NIGHT DRIVE`, `CHILL WAVE` com tecla `B`), equalizador neon animado e barra visual de volume (`+`/`-`).
 - [x] **Dev Experience (DX):** `UpdateIndexHtmlPlugin` no Webpack atualizando `index.html` automaticamente a cada build + script `npm run dev` com `--watch`.
+- [x] **Cidade Viva & Metrópole Finita (`6km × 6km`, Seed `#9746`):** 4 Distritos geometricamente delimitados e desenhados com bordas/rótulos no Mapa Geral (`M`) (`NEON CORE`, `EMERALD SPIRE`, `CRIMSON SECTOR`, `VIOLET INDUSTRIAL`), limite de espaço aéreo, rios de luz no tráfego, arcos neon nas *Skyways*, dirigíveis publicitários, perseguições policiais aéreas e eventos de **Carga Perdida (S.O.S.)**.
 - [x] **Documentação de Gameplay:** atualizado [GAMEPLAY.md](./GAMEPLAY.md) com tabela completa de controles e mecânicas.
 
 ---

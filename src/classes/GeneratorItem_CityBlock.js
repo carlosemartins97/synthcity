@@ -1,8 +1,30 @@
 import {
-  Mesh
+  Mesh,
+  TorusGeometry,
+  MeshBasicMaterial
 } from 'three';
 
 import { GeneratorUtils } from './GeneratorUtils.js';
+import { getDistrictAt, isBlockInsideCity } from '../data/districts.js';
+
+// Shared geometry & per-district materials for Skyway neon signage arches
+let sharedSkywayArchGeo = null;
+const skywayArchMaterials = {};
+
+function getSkywayArchAssets(district) {
+  if (!sharedSkywayArchGeo) {
+    sharedSkywayArchGeo = new TorusGeometry(13.2, 0.32, 6, 20, Math.PI);
+  }
+  if (!skywayArchMaterials[district.id]) {
+    skywayArchMaterials[district.id] = new MeshBasicMaterial({
+      color: district.primaryHex,
+      transparent: true,
+      opacity: 0.36,
+      depthWrite: false
+    });
+  }
+  return { geo: sharedSkywayArchGeo, mat: skywayArchMaterials[district.id] };
+}
 
 class GeneratorItem_CityBlock {
   constructor(x,z) {
@@ -20,6 +42,14 @@ class GeneratorItem_CityBlock {
     this.meshes = []; // no collision
     this.meshesCollid = [];
     this.updateables = [];
+
+    // Finite 6km x 6km metropolis: do not spawn blocks outside city limits
+    const cellStepInit = this.cityBlockSize + this.roadWidth;
+    const gxInit = Math.round(this.x / cellStepInit);
+    const gzInit = Math.round(this.z / cellStepInit);
+    if (!isBlockInsideCity(gxInit, gzInit)) {
+      return;
+    }
 
     // buildings
 
@@ -207,6 +237,28 @@ class GeneratorItem_CityBlock {
       var mesh = new Mesh( window.game.assets.getModel('storefronts'), window.game.assets.getMaterial(mat) );
       mesh.position.set( this.x+this.cityBlockSize+this.roadWidth/2, 0, this.z+this.cityBlockSize+this.roadWidth/2);
       this.meshesCollid.push(mesh);
+    }
+
+    // Skyway neon signage arches along major arterial corridors (every 6th avenue)
+    const cellStep = this.cityBlockSize + this.roadWidth;
+    const skywayStep = cellStep * 6;
+    const isSkywayX = (this.x % skywayStep === 0);
+    const isSkywayZ = (this.z % skywayStep === 0);
+    if ((isSkywayX && Math.abs(Math.round(this.z / cellStep)) % 2 === 1) ||
+        (isSkywayZ && Math.abs(Math.round(this.x / cellStep)) % 2 === 1)) {
+      const district = getDistrictAt(this.x, this.z);
+      const { geo, mat } = getSkywayArchAssets(district);
+      if (isSkywayX && Math.abs(Math.round(this.z / cellStep)) % 2 === 1) {
+        const arch = new Mesh(geo, mat);
+        arch.position.set(this.x - this.roadWidth * 0.5, 68, this.z + this.cityBlockSize * 0.5);
+        this.meshes.push(arch);
+      }
+      if (isSkywayZ && Math.abs(Math.round(this.x / cellStep)) % 2 === 1) {
+        const arch = new Mesh(geo, mat);
+        arch.position.set(this.x + this.cityBlockSize * 0.5, 68, this.z - this.roadWidth * 0.5);
+        arch.rotateY(Math.PI / 2);
+        this.meshes.push(arch);
+      }
     }
 
     // add meshes to scene

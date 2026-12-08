@@ -10,6 +10,8 @@ import {
   Color
 } from 'three';
 
+import { CITY_HALF_SIZE } from '../data/districts.js';
+
 class PlayerCar {
 
   constructor(params) {
@@ -71,6 +73,7 @@ class PlayerCar {
     this.prevPosition = new Vector3(params.x, this.player_height, params.z);
     this.bounceShake = 0;
     this.lastBounceTime = 0;
+    this.lastPerimeterToastTime = 0;
 
     // autopilot 3D obstacle avoidance ray helpers (smoothed to prevent abrupt jerks)
     this.avoidRayDir = new Vector3();
@@ -461,6 +464,35 @@ class PlayerCar {
     this.body.position.x += this.velocity.x;
     this.body.position.z += this.velocity.z;
     this.body.position.y += this.velocity.y;
+
+    // Enforce 6km x 6km finite city airspace perimeter
+    const cityLimit = CITY_HALF_SIZE - 24;
+    let hitPerimeter = false;
+    if (this.body.position.x > cityLimit) {
+      this.body.position.x = cityLimit;
+      if (this.velocity.x > 0) this.velocity.x = -this.velocity.x * 0.35;
+      hitPerimeter = true;
+    } else if (this.body.position.x < -cityLimit) {
+      this.body.position.x = -cityLimit;
+      if (this.velocity.x < 0) this.velocity.x = -this.velocity.x * 0.35;
+      hitPerimeter = true;
+    }
+    if (this.body.position.z > cityLimit) {
+      this.body.position.z = cityLimit;
+      if (this.velocity.z > 0) this.velocity.z = -this.velocity.z * 0.35;
+      hitPerimeter = true;
+    } else if (this.body.position.z < -cityLimit) {
+      this.body.position.z = -cityLimit;
+      if (this.velocity.z < 0) this.velocity.z = -this.velocity.z * 0.35;
+      hitPerimeter = true;
+    }
+    if (hitPerimeter) {
+      const now = performance.now();
+      if (now - this.lastPerimeterToastTime > 3000 && window.game && window.game.mapSystem) {
+        this.lastPerimeterToastTime = now;
+        window.game.mapSystem.showToast('>> LIMITE DO ESPAÇO AÉREO DE SYNTHCITY (6KM) <<');
+      }
+    }
 
     // min / max altitude (respects dynamic airspace ceiling during courier contracts)
     if (this.body.position.y < this.minAltitude) {

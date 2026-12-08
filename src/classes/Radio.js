@@ -10,7 +10,9 @@ class Radio {
     this.audioListener = params.audioListener;
     this.controller = params.controller;
 
-    this.volume = 0.5;
+    this.baseVolume = 0.5;
+    this.userVolume = 1.0;       // independent radio volume controlled by +/- (0..1)
+    this.duckMultiplier = 1.0;   // set to 0.38 while comms dialogue is speaking
 
     this.audioLoader = new AudioLoader();
     this.trackIndex = 0;
@@ -144,14 +146,32 @@ class Radio {
     this.hudRadioStateEl = document.getElementById('hudRadioState');
     this.hudRadioStationEl = document.getElementById('hudRadioStation');
     this.hudRadioEqEl = document.getElementById('hudRadioEq');
+    this.hudVolBarEl = document.getElementById('hudVolBar');
+    this.hudVolValEl = document.getElementById('hudVolVal');
 
     this.shuffle();
 
     this.play();
+    this.updateVolumeHud();
 
   }
 
   update() {
+
+    // independent radio volume (+/-) — does NOT affect voices, weather, or ambient SFX
+    let volChanged = false;
+    if (this.controller.key_plus) {
+      this.userVolume = Math.min(this.userVolume + 0.02, 1.0);
+      volChanged = true;
+    }
+    if (this.controller.key_minus) {
+      this.userVolume = Math.max(this.userVolume - 0.02, 0.0);
+      volChanged = true;
+    }
+    if (volChanged) {
+      this.applyVolume();
+      this.updateVolumeHud();
+    }
 
     // switch radio station (B)
     if (this.controller.key_pressed_b) {
@@ -197,7 +217,7 @@ class Radio {
       currentTrack.audio = new Audio( this.audioListener );
       this.audioLoader.load( currentTrack.path, ( buffer ) => {
         currentTrack.audio.setBuffer( buffer );
-        currentTrack.audio.setVolume( this.volume );
+        currentTrack.audio.setVolume( this.getEffectiveVolume() );
         currentTrack.audio.onEnded = () => {
           this.playNext();
         }
@@ -207,11 +227,36 @@ class Radio {
       });
     }
     else {
-      if (currentTrack.audio.buffer && !currentTrack.audio.isPlaying) {
-        currentTrack.audio.play();
+      if (currentTrack.audio.buffer) {
+        currentTrack.audio.setVolume( this.getEffectiveVolume() );
+        if (!currentTrack.audio.isPlaying) {
+          currentTrack.audio.play();
+        }
       }
     }
 
+  }
+
+  getEffectiveVolume() {
+    return this.baseVolume * this.userVolume * this.duckMultiplier;
+  }
+
+  setDucking(ducked) {
+    this.duckMultiplier = ducked ? 0.38 : 1.0;
+    this.applyVolume();
+  }
+
+  applyVolume() {
+    const currentTrack = this.tracks[this.trackIndex];
+    if (currentTrack && currentTrack.audio && currentTrack.audio.buffer) {
+      currentTrack.audio.setVolume(this.getEffectiveVolume());
+    }
+  }
+
+  updateVolumeHud() {
+    const pct = Math.round(this.userVolume * 100);
+    if (this.hudVolBarEl) this.hudVolBarEl.style.width = pct + '%';
+    if (this.hudVolValEl) this.hudVolValEl.textContent = pct + '%';
   }
 
   playNext() {

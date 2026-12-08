@@ -9,6 +9,13 @@ import {
 } from 'three';
 
 import { GeneratorUtils } from './GeneratorUtils.js';
+import {
+  getDistrictAt,
+  isBlockInsideCity,
+  CITY_HALF_BLOCKS,
+  CITY_HALF_SIZE,
+  DISTRICT_ZONES
+} from '../data/districts.js';
 
 class MapSystem {
 
@@ -49,11 +56,11 @@ class MapSystem {
     this.routeTargetIdx = 1;   // current target vertex index along gpsPath
     this.routeGoalKey = '';    // only recompute when goal changes or player leaves the route
 
-    // Full map camera (pan & zoom)
+    // Full map camera (pan & zoom) — allows viewing the entire 6km x 6km city cleanly
     this.mapCenterX = 0;
     this.mapCenterZ = 0;
-    this.mapScale = 0.22; // pixels per world unit
-    this.minMapScale = 0.04;
+    this.mapScale = 0.14; // pixels per world unit
+    this.minMapScale = 0.075;
     this.maxMapScale = 0.9;
     this.isDragging = false;
     this.dragMoved = false;
@@ -587,10 +594,10 @@ class MapSystem {
       return;
     }
 
-    const minX = Math.min(nodeA.ix, nodeB.ix, goal.ix) - 5;
-    const maxX = Math.max(nodeA.ix, nodeB.ix, goal.ix) + 5;
-    const minZ = Math.min(nodeA.iz, nodeB.iz, goal.iz) - 5;
-    const maxZ = Math.max(nodeA.iz, nodeB.iz, goal.iz) + 5;
+    const minX = Math.max(-CITY_HALF_BLOCKS, Math.min(nodeA.ix, nodeB.ix, goal.ix) - 5);
+    const maxX = Math.min(CITY_HALF_BLOCKS, Math.max(nodeA.ix, nodeB.ix, goal.ix) + 5);
+    const minZ = Math.max(-CITY_HALF_BLOCKS, Math.min(nodeA.iz, nodeB.iz, goal.iz) - 5);
+    const maxZ = Math.min(CITY_HALF_BLOCKS, Math.max(nodeA.iz, nodeB.iz, goal.iz) + 5);
 
     const gA = Math.hypot(this.playerX - wA.x, this.playerZ - wA.z) / this.cellSize;
     const gB = Math.hypot(this.playerX - wB.x, this.playerZ - wB.z) / this.cellSize;
@@ -899,13 +906,14 @@ class MapSystem {
           }
         }
 
-        // Otherwise place/move the single Custom Pin (snapped cleanly to nearest avenue intersection for clean GPS!)
+        // Otherwise place/move the single Custom Pin (clamped strictly inside the 6km city & snapped to avenue intersection)
         const wx = this.mapCenterX - (mx - cx) / this.mapScale;
         const wz = this.mapCenterZ - (my - cy) / this.mapScale;
-        const snapped = this.intersectionToWorld(
-          this.worldToIntersection(wx, wz).ix,
-          this.worldToIntersection(wx, wz).iz
-        );
+        const maxPinIdx = CITY_HALF_BLOCKS - 1;
+        const rawInter = this.worldToIntersection(wx, wz);
+        const clampedIx = Math.max(-maxPinIdx, Math.min(maxPinIdx, rawInter.ix));
+        const clampedIz = Math.max(-maxPinIdx, Math.min(maxPinIdx, rawInter.iz));
+        const snapped = this.intersectionToWorld(clampedIx, clampedIz);
         this.setCustomWaypoint(snapped.x, snapped.z, 'PIN', 0xff00ff);
         this.renderFullMap();
       }
@@ -1054,9 +1062,10 @@ class MapSystem {
       ctx.stroke();
     }
 
-    // 2. Architectural building footprints
+    // 2. Architectural building footprints (finite 6km x 6km city)
     for (let gx = minGx; gx <= maxGx; gx++) {
       for (let gz = minGz; gz <= maxGz; gz++) {
+        if (!isBlockInsideCity(gx, gz)) continue;
         const cell = this.getCellInfo(gx, gz);
         const wx = gx * this.cellSize;
         const wz = gz * this.cellSize;
@@ -1121,6 +1130,32 @@ class MapSystem {
     }
     if (this.missionWaypoint) {
       drawPinOnRadar(this.missionWaypoint, navTarget === this.missionWaypoint);
+    }
+
+    // Draw optional S.O.S. Lost Cargo diamond on circular minimap
+    const sosCargo = (window.game && window.game.worldEvents) ? window.game.worldEvents.lostCargo : null;
+    if (sosCargo) {
+      const sdx = sosCargo.x - this.playerX;
+      const sdz = sosCargo.z - this.playerZ;
+      const ssx = -sdx * scale;
+      const ssy = -sdz * scale;
+      if (Math.hypot(ssx, ssy) <= radius - 10) {
+        ctx.save();
+        ctx.translate(ssx, ssy);
+        ctx.rotate(Math.PI / 4);
+        ctx.fillStyle = '#ffd24d';
+        ctx.fillRect(-3.5, -3.5, 7, 7);
+        ctx.strokeStyle = '#00d9ff';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(-3.5, -3.5, 7, 7);
+        ctx.restore();
+      } else {
+        const cosD = Math.cos(this.playerDir);
+        const sinD = Math.sin(this.playerDir);
+        const rx = ssx * cosD - ssy * sinD;
+        const ry = ssx * sinD + ssy * cosD;
+        edgeArrows.push({ angle: Math.atan2(ry, rx), color: '#ffd24d', isPrimary: false });
+      }
     }
 
     ctx.restore(); // end world rotation
@@ -1214,59 +1249,132 @@ class MapSystem {
     const cy = h * 0.5;
     const scale = this.mapScale;
 
-    ctx.fillStyle = '#060a14';
+    ctx.fillStyle = '#03050c';
     ctx.fillRect(0, 0, w, h);
 
-    // Visible world bounds
+    // Helper: convert world (wx, wz) to full-map canvas (sx, sy)
+    const toScreenX = (wx) => cx - (wx - this.mapCenterX) * scale;
+    const toScreenY = (wz) => cy - (wz - this.mapCenterZ) * scale;
+
+    // 0. Draw city floor inside the 6km x 6km perimeter
+    const cityLeft = toScreenX(CITY_HALF_SIZE);
+    const cityRight = toScreenX(-CITY_HALF_SIZE);
+    const cityTop = toScreenY(CITY_HALF_SIZE);
+    const cityBottom = toScreenY(-CITY_HALF_SIZE);
+    ctx.fillStyle = '#070c18';
+    ctx.fillRect(cityLeft, cityTop, cityRight - cityLeft, cityBottom - cityTop);
+
+    // 1. Draw the 4 distinct District Zone fills
+    for (let i = 0; i < DISTRICT_ZONES.length; i++) {
+      const zone = DISTRICT_ZONES[i];
+      ctx.beginPath();
+      for (let p = 0; p < zone.polygon.length; p++) {
+        const px = toScreenX(zone.polygon[p].x);
+        const py = toScreenY(zone.polygon[p].z);
+        if (p === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fillStyle = zone.district.mapTint;
+      ctx.fill();
+    }
+
+    // Visible world bounds clamped to the 6km x 6km city blocks
     const halfW = (w * 0.5) / scale + this.cellSize * 2;
     const halfH = (h * 0.5) / scale + this.cellSize * 2;
-    const minGx = Math.floor((this.mapCenterX - halfW) / this.cellSize);
-    const maxGx = Math.floor((this.mapCenterX + halfW) / this.cellSize);
-    const minGz = Math.floor((this.mapCenterZ - halfH) / this.cellSize);
-    const maxGz = Math.floor((this.mapCenterZ + halfH) / this.cellSize);
+    const minGx = Math.max(-CITY_HALF_BLOCKS, Math.floor((this.mapCenterX - halfW) / this.cellSize));
+    const maxGx = Math.min(CITY_HALF_BLOCKS - 1, Math.floor((this.mapCenterX + halfW) / this.cellSize));
+    const minGz = Math.max(-CITY_HALF_BLOCKS, Math.floor((this.mapCenterZ - halfH) / this.cellSize));
+    const maxGz = Math.min(CITY_HALF_BLOCKS - 1, Math.floor((this.mapCenterZ + halfH) / this.cellSize));
     const blockPx = Math.max(1, this.cityBlockSize * scale);
     const roadHalf = this.roadWidth * 0.5;
 
-    // 1. Road network & major Skyways (every 6 blocks)
+    // 2. Road network & major Skyways inside city limits
     for (let gx = minGx; gx <= maxGx + 1; gx++) {
       const isSkyway = (gx % 6 === 0);
-      if (!isSkyway && scale < 0.08) continue;
+      if (!isSkyway && scale < 0.09) continue;
       const roadX = gx * this.cellSize - roadHalf;
-      const sx = cx - (roadX - this.mapCenterX) * scale;
-      ctx.strokeStyle = isSkyway ? 'rgba(0, 225, 245, 0.24)' : 'rgba(38, 70, 108, 0.28)';
-      ctx.lineWidth = isSkyway ? Math.max(1.5, this.roadWidth * scale * 0.45) : 1;
+      const sx = toScreenX(roadX);
+      ctx.strokeStyle = isSkyway ? 'rgba(0, 225, 245, 0.24)' : 'rgba(38, 70, 108, 0.26)';
+      ctx.lineWidth = isSkyway ? Math.max(1.4, this.roadWidth * scale * 0.42) : 1;
       ctx.beginPath();
-      ctx.moveTo(sx, 0);
-      ctx.lineTo(sx, h);
+      ctx.moveTo(sx, cityTop);
+      ctx.lineTo(sx, cityBottom);
       ctx.stroke();
     }
     for (let gz = minGz; gz <= maxGz + 1; gz++) {
       const isSkyway = (gz % 6 === 0);
-      if (!isSkyway && scale < 0.08) continue;
+      if (!isSkyway && scale < 0.09) continue;
       const roadZ = gz * this.cellSize - roadHalf;
-      const sy = cy - (roadZ - this.mapCenterZ) * scale;
-      ctx.strokeStyle = isSkyway ? 'rgba(0, 225, 245, 0.24)' : 'rgba(38, 70, 108, 0.28)';
-      ctx.lineWidth = isSkyway ? Math.max(1.5, this.roadWidth * scale * 0.45) : 1;
+      const sy = toScreenY(roadZ);
+      ctx.strokeStyle = isSkyway ? 'rgba(0, 225, 245, 0.24)' : 'rgba(38, 70, 108, 0.26)';
+      ctx.lineWidth = isSkyway ? Math.max(1.4, this.roadWidth * scale * 0.42) : 1;
       ctx.beginPath();
-      ctx.moveTo(0, sy);
-      ctx.lineTo(w, sy);
+      ctx.moveTo(cityLeft, sy);
+      ctx.lineTo(cityRight, sy);
       ctx.stroke();
     }
 
-    // 2. Architectural building footprints
+    // 3. Architectural building footprints inside the 6km x 6km city
     const detailed = scale >= 0.09;
     for (let gx = minGx; gx <= maxGx; gx++) {
       for (let gz = minGz; gz <= maxGz; gz++) {
+        if (!isBlockInsideCity(gx, gz)) continue;
         const cell = this.getCellInfo(gx, gz);
         const wx = gx * this.cellSize;
         const wz = gz * this.cellSize;
 
-        const sx = cx - (wx + this.cityBlockSize - this.mapCenterX) * scale;
-        const sy = cy - (wz + this.cityBlockSize - this.mapCenterZ) * scale;
+        const sx = toScreenX(wx + this.cityBlockSize);
+        const sy = toScreenY(wz + this.cityBlockSize);
 
         this.drawBlockFootprint(ctx, sx, sy, blockPx, cell.type, detailed);
       }
     }
+
+    // 4. Crisp glowing District Zone borders & badges so every sector is unmistakably clear!
+    for (let i = 0; i < DISTRICT_ZONES.length; i++) {
+      const zone = DISTRICT_ZONES[i];
+      ctx.save();
+      ctx.beginPath();
+      for (let p = 0; p < zone.polygon.length; p++) {
+        const px = toScreenX(zone.polygon[p].x);
+        const py = toScreenY(zone.polygon[p].z);
+        if (p === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.strokeStyle = zone.district.borderCss;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 5]);
+      ctx.stroke();
+      ctx.restore();
+
+      // District name pill label
+      const lx = toScreenX(zone.labelPos.x);
+      const ly = toScreenY(zone.labelPos.z);
+      if (lx > -160 && lx < w + 160 && ly > -50 && ly < h + 50) {
+        ctx.save();
+        ctx.font = 'bold 13px "Share Tech Mono", monospace';
+        const textW = ctx.measureText(zone.district.name).width;
+        ctx.fillStyle = 'rgba(6, 10, 22, 0.78)';
+        ctx.fillRect(lx - textW * 0.5 - 8, ly - 10, textW + 16, 20);
+        ctx.strokeStyle = zone.district.borderCss;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(lx - textW * 0.5 - 8, ly - 10, textW + 16, 20);
+        ctx.fillStyle = zone.district.primaryCss;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(zone.district.name, lx, ly);
+        ctx.restore();
+      }
+    }
+
+    // 5. Outer 6KM City Airspace Perimeter frame
+    ctx.save();
+    ctx.strokeStyle = 'rgba(0, 255, 247, 0.85)';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(cityLeft, cityTop, cityRight - cityLeft, cityBottom - cityTop);
+    ctx.restore();
 
     // Draw GPS avenue route from player to primary nav target
     const px = cx - (this.playerX - this.mapCenterX) * scale;
@@ -1339,6 +1447,28 @@ class MapSystem {
     }
     if (this.missionWaypoint) {
       drawFullMapMarker(this.missionWaypoint, true);
+    }
+
+    // Draw optional S.O.S. Lost Cargo marker on Full Map
+    const sosCargoFull = (window.game && window.game.worldEvents) ? window.game.worldEvents.lostCargo : null;
+    if (sosCargoFull) {
+      const sx = cx - (sosCargoFull.x - this.mapCenterX) * scale;
+      const sy = cy - (sosCargoFull.z - this.mapCenterZ) * scale;
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = '#ffd24d';
+      ctx.fillRect(-5, -5, 10, 10);
+      ctx.strokeStyle = '#00d9ff';
+      ctx.lineWidth = 1.6;
+      ctx.strokeRect(-5, -5, 10, 10);
+      ctx.restore();
+
+      const sdist = Math.round(Math.hypot(sosCargoFull.x - this.playerX, sosCargoFull.z - this.playerZ));
+      ctx.fillStyle = '#ffd24d';
+      ctx.font = 'bold 11px "Share Tech Mono", monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText(`S.O.S. CARGA (${sdist}M | ${Math.ceil(sosCargoFull.timeLeft)}S)`, sx + 12, sy + 4);
     }
 
     // Player arrow (rotated to heading on North-up map)

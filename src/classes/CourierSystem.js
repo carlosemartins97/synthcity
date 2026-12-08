@@ -1,4 +1,5 @@
 import { DEFAULT_LOCALE, getStoryLocale } from '../data/story_ep01.js';
+import { CITY_HALF_BLOCKS } from '../data/districts.js';
 
 class CourierSystem {
 
@@ -112,16 +113,17 @@ class CourierSystem {
     const dxBlocks = minAxis + Math.floor(Math.random() * (maxAxis - minAxis + 1));
     const dzBlocks = Math.max(3, totalBlocks - dxBlocks);
 
-    // Bias slightly away from pure straight-ahead direction and guarantee destination is NOT inside a Megabuilding
-    const signX = Math.random() < 0.5 ? 1 : -1;
-    const signZ = Math.random() < 0.5 ? 1 : -1;
+    // Guarantee destination stays strictly inside the 6km x 6km finite city AND outside Megabuildings
+    const maxIdx = CITY_HALF_BLOCKS - 2;
+    const signX = (start.ix > maxIdx - 6) ? -1 : ((start.ix < -maxIdx + 6) ? 1 : (Math.random() < 0.5 ? 1 : -1));
+    const signZ = (start.iz > maxIdx - 6) ? -1 : ((start.iz < -maxIdx + 6) ? 1 : (Math.random() < 0.5 ? 1 : -1));
 
-    let goalIx = start.ix + dxBlocks * signX;
-    let goalIz = start.iz + dzBlocks * signZ;
+    let goalIx = Math.max(-maxIdx, Math.min(maxIdx, start.ix + dxBlocks * signX));
+    let goalIz = Math.max(-maxIdx, Math.min(maxIdx, start.iz + dzBlocks * signZ));
     let guard = 0;
     while (this.mapSystem.isIntersectionBlockedByMega(goalIx, goalIz) && guard < 6) {
-      goalIx += signX;
-      goalIz += signZ;
+      goalIx = Math.max(-maxIdx, Math.min(maxIdx, goalIx + signX));
+      goalIz = Math.max(-maxIdx, Math.min(maxIdx, goalIz + signZ));
       guard++;
     }
 

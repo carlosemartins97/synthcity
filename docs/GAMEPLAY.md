@@ -110,3 +110,21 @@ Inspirado em **Cloudpunk**, o modo de entregas traz narrativa pelo rádio com le
   1. **Sinal Frio** (`DR. VEX`) — coleta em âmbar e entrega em verde neon.
   2. **Memória Emprestada** (`LYRA`) — puxa chuva na cidade e inclui escolha de diálogo com `NORA-7`.
   3. **Sem Destinatário** (`ECHO-0`) — tempestade com relâmpagos e **escolha final** entre entregar o núcleo à corporação (`+1200₵`) ou liberá-lo na antena aberta (`+400₵`).
+
+---
+
+## 6. Cidade Viva, Distritos Fixos & Eventos Dinâmicos
+
+- **Cidade Finita Canônica (`6km × 6km`, Seed `#9746`) & 4 Distritos Delimitados:** metrópole fechada de `40 × 40` quarteirões (`[-3040m, +3040m]`) com limite de espaço aéreo e divisões de distritos claramente desenhadas no Mapa Geral (`M`):
+  - **NEON CORE** (Centro — Ciano & Magenta, `2.1km × 2.1km`)
+  - **EMERALD SPIRE** (Faixa Norte — Verde Esmeralda & Azul-petróleo)
+  - **CRIMSON SECTOR** (Leste — Vermelho & Âmbar)
+  - **VIOLET INDUSTRIAL** (Sul/Oeste — Roxo & Laranja)
+  - Ao cruzar de um bairro para outro, a névoa, as luzes urbanas e os arcos neon mudam suavemente de cor, com aviso no topo e identificação no HUD (`SECTOR`) e bordas tracejadas no Mapa Geral (`M`).
+- **Vida Visual:**
+  - **Rios de Luz no Tráfego:** carros voadores deixam rastros vermelhos (traseiros) e ciano/brancos (faróis) pelas avenidas.
+  - **Arcos de Sinalização nas *Skyways*:** portais neon marcando as grandes avenidas arteriais na cor do distrito.
+  - **Dirigíveis Publicitários (*Blimps*):** dirigíveis gigantes com painéis neon e holofotes varrendo o horizonte.
+- **Eventos Dinâmicos no Mundo:**
+  - **Perseguição Policial Aérea:** periodicamente, um carro fugitivo passa em alta velocidade perseguido por 2 viaturas com giroflex azul/vermelho piscando e sirene espacial (Web Audio).
+  - **Carga Perdida (Sinal S.O.S. Opcional):** um contêiner flutuante com beacon azul/dourado surge perto de você no radar (losango dourado) com timer; desviar para coletar rende `+250₵` sem interromper a missão ativa.

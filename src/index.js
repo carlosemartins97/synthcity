@@ -37,6 +37,8 @@ import { WeatherSystem } from './classes/Weather.js';
 import { MapSystem } from './classes/MapSystem.js';
 import { DialogueSystem } from './classes/DialogueSystem.js';
 import { CourierSystem } from './classes/CourierSystem.js';
+import { WorldEvents } from './classes/WorldEvents.js';
+import { CANONICAL_WORLD_SEED } from './data/districts.js';
 
 import { Generator } from './classes/Generator.js';
 import { GeneratorItem_CityBlock } from './classes/GeneratorItem_CityBlock.js';
@@ -69,8 +71,6 @@ class Game {
     this.enterBtn = document.getElementById( 'enterBtn' );
     this.canvas = document.getElementById('canvas');
     this.hud = document.getElementById('hud');
-    this.hudVolBarEl = document.getElementById('hudVolBar');
-    this.hudVolValEl = document.getElementById('hudVolVal');
     this.clickToEngage = document.getElementById('clickToEngage');
 
     // Click anywhere on canvas (or the prompt) to lock controls & start audio without needing Launch button
@@ -165,10 +165,10 @@ class Game {
 
     /*----- user settings -----*/
 
-    // defaults
+    // defaults (worldSeed is locked to CANONICAL_WORLD_SEED so every player shares the exact same SynthCity map)
     this.settings = {
       mode: 'drive',
-      worldSeed: 9746,
+      worldSeed: CANONICAL_WORLD_SEED,
       music: true,
       soundFx: true,
       windshieldShader: 'simple',
@@ -178,13 +178,13 @@ class Game {
     };
 
     if (window.userSettings.hasOwnProperty('mode')) this.settings.mode = window.userSettings.mode;
-    if (window.userSettings.hasOwnProperty('worldSeed')) this.settings.worldSeed = window.userSettings.worldSeed;
     if (window.userSettings.hasOwnProperty('music')) this.settings.music = window.userSettings.music;
     if (window.userSettings.hasOwnProperty('soundFx')) this.settings.soundFx = window.userSettings.soundFx;
     if (window.userSettings.hasOwnProperty('renderScaling')) this.settings.renderScaling = parseFloat(window.userSettings.renderScaling);
     if (window.userSettings.hasOwnProperty('windshieldShader')) this.settings.windshieldShader = window.userSettings.windshieldShader;
     if (window.userSettings.hasOwnProperty('timeMode')) this.settings.timeMode = window.userSettings.timeMode;
     if (window.userSettings.hasOwnProperty('weatherMode')) this.settings.weatherMode = window.userSettings.weatherMode;
+    this.settings.worldSeed = CANONICAL_WORLD_SEED;
 
     console.log('Game: World seed: '+this.settings.worldSeed);
 
@@ -377,7 +377,13 @@ class Game {
       });
     }
 
-    /*----- animate -----*/
+    // Living world events: advertising blimps, aerial police chases, S.O.S. lost cargo & district tracker
+    this.worldEvents = new WorldEvents({
+      scene: this.scene,
+      assets: this.assets,
+      mapSystem: this.mapSystem,
+      courier: this.courier
+    });
 
     // time
 
@@ -534,26 +540,9 @@ class Game {
       this.masterVolume += this.clockDelta*0.005;
     }
 
-    // master volume
-
-    let volChanged = false;
-    if (this.playerController.key_plus) {
-      this.userMasterVolume = Math.min( this.userMasterVolume+0.02, 1 );
-      volChanged = true;
-    }
-    if (this.playerController.key_minus) {
-      this.userMasterVolume = Math.max( this.userMasterVolume-0.02, 0 );
-      volChanged = true;
-    }
-
-    if (volChanged) {
-      const pct = Math.round(this.userMasterVolume * 100);
-      if (this.hudVolBarEl) this.hudVolBarEl.style.width = pct + '%';
-      if (this.hudVolValEl) this.hudVolValEl.textContent = pct + '%';
-    }
-
+    // master fade-in volume (radio +/- is handled independently inside Radio.js)
     if (this.audioListener) {
-      this.audioListener.setMasterVolume(this.masterVolume * this.userMasterVolume);
+      this.audioListener.setMasterVolume(Math.min(this.masterVolume, 1));
     }
 
     // weather & time-of-day hotkeys (T / G)
@@ -569,6 +558,7 @@ class Game {
     if (this.radio) this.radio.update();
     if (this.dialogue) this.dialogue.update(delta, this.playerController);
     if (this.courier) this.courier.update(delta, this.playerController);
+    if (this.worldEvents) this.worldEvents.update(delta, this.player.body.position);
     this.playerController.update();
 
     if (this.mapSystem) {

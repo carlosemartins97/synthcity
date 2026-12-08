@@ -1,7 +1,36 @@
 import {
   Vector2,
-  Mesh
+  Mesh,
+  CylinderGeometry,
+  MeshBasicMaterial
 } from 'three';
+
+// Shared lightweight geometries/materials for Blade Runner rivers-of-light traffic trails
+let sharedTailGeo = null;
+let sharedHeadGeo = null;
+let sharedTailMat = null;
+let sharedHeadMat = null;
+
+function ensureTrafficTrailAssets() {
+  if (sharedTailGeo) return;
+  sharedTailGeo = new CylinderGeometry(0.14, 0.02, 18, 5, 1, true);
+  sharedTailGeo.rotateX(Math.PI / 2);
+  sharedHeadGeo = new CylinderGeometry(0.10, 0.01, 7, 5, 1, true);
+  sharedHeadGeo.rotateX(Math.PI / 2);
+
+  sharedTailMat = new MeshBasicMaterial({
+    color: 0xff1e4d,
+    transparent: true,
+    opacity: 0.44,
+    depthWrite: false
+  });
+  sharedHeadMat = new MeshBasicMaterial({
+    color: 0xc8f6ff,
+    transparent: true,
+    opacity: 0.32,
+    depthWrite: false
+  });
+}
 
 class GeneratorItem_Traffic {
   constructor(x,z) {
@@ -55,6 +84,17 @@ class Car {
 
     this.mesh = new Mesh( geo, mat );
     this.mesh.position.set(this.spawn_x, this.alt, this.spawn_z);
+
+    // Attach neon red tail-light streak & cyan/white headlight streak
+    ensureTrafficTrailAssets();
+    const tailStreak = new Mesh(sharedTailGeo, sharedTailMat);
+    tailStreak.position.set(0, 0, -10.5);
+    this.mesh.add(tailStreak);
+
+    const headStreak = new Mesh(sharedHeadGeo, sharedHeadMat);
+    headStreak.position.set(0, 0, 5.2);
+    this.mesh.add(headStreak);
+
     window.game.scene.add( this.mesh );
 
     // east
@@ -114,8 +154,9 @@ class Car {
         //   scene.remove(this.mesh);
         //   this.mesh = null;
         // }
-        // reverse
+        // reverse direction and flip mesh so red tail trails always stay behind
         this.v.multiplyScalar(-1);
+        this.mesh.rotateY(Math.PI);
       }
 
     }

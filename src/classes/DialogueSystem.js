@@ -51,21 +51,10 @@ class DialogueSystem {
     }
   }
 
-  // Gently duck background synthwave music while someone speaks on comms
+  // Gently duck ONLY the background radio music while someone speaks on comms
   setRadioDucking(ducked) {
-    if (!window.game || !window.game.radio) return;
-    const radio = window.game.radio;
-    const track = radio.tracks[radio.trackIndex];
-    if (!track || !track.audio || !track.audio.buffer) return;
-
-    if (ducked) {
-      if (this.originalRadioVolume === null) {
-        this.originalRadioVolume = radio.volume;
-      }
-      track.audio.setVolume(this.originalRadioVolume * 0.42);
-    } else if (this.originalRadioVolume !== null) {
-      track.audio.setVolume(this.originalRadioVolume);
-      this.originalRadioVolume = null;
+    if (window.game && window.game.radio && typeof window.game.radio.setDucking === 'function') {
+      window.game.radio.setDucking(ducked);
     }
   }
 

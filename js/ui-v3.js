@@ -3,12 +3,7 @@
 const version = '1.0.6';
 const threeVersion = '0.159.0';
 
-const curatedWorldSeeds = [
-  9746,
-  6362,
-  4217,
-  5794
-];
+const CANONICAL_SEED = 9746;
 
 const controlsText = {
   drive: [
@@ -44,7 +39,7 @@ const controlsText = {
 window.userSettings = {};
 
 window.userSettings = {
-  worldSeed: curatedWorldSeeds[Math.floor(Math.random()*curatedWorldSeeds.length)]
+  worldSeed: CANONICAL_SEED
 };
 
 const terminal = document.getElementById("terminal");
@@ -88,26 +83,7 @@ window.onload = function() {
     }
   });
 
-  $('input[name=settingsWorldSeed]').change(function(){
-    let val = $( 'input[name=settingsWorldSeed]:checked' ).val();
-    if (val=='curated') {
-      $('#settingsWorldSeedValueContainer').hide();
-      window.userSettings.worldSeed = curatedWorldSeeds[Math.floor(Math.random()*curatedWorldSeeds.length)];
-    }
-    else if (val=='random') {
-      $('#settingsWorldSeedValueContainer').hide();
-      window.userSettings.worldSeed = Math.round(Math.random()*999999);
-    }
-    else if (val=='custom') {
-      $('#settingsWorldSeedValue').val(window.userSettings.worldSeed);
-      $('#settingsWorldSeedValueContainer').show();
-      window.userSettings.worldSeed = $('#settingsWorldSeedValue').val();
-    }
-  });
-  $('#settingsWorldSeedValue').on('input', function() {
-    window.userSettings.worldSeed = $('#settingsWorldSeedValue').val();
-    console.log(window.userSettings.worldSeed);
-  });
+  // world seed is locked to the canonical SynthCity map (9746)
 
   $('input[name=settingsRenderScaling]').change(function(){
     let val = $( 'input[name=settingsRenderScaling]:checked' ).val();

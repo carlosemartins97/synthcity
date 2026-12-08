@@ -7,6 +7,8 @@ import {
   DirectionalLight
 } from 'three';
 
+import { getDistrictAt } from '../data/districts.js';
+
 class WeatherSystem {
 
   constructor(params) {
@@ -39,6 +41,8 @@ class WeatherSystem {
 
     // Pre-allocated colors for smooth interpolation
     this.nightFogColor = new Color(this.nightEnv.fog.color);
+    this.districtFogColor = new Color(this.nightEnv.fog.color);
+    this.targetDistrictFogColor = new Color(this.nightEnv.fog.color);
     this.twilightFogColor = new Color(0x4b2152); // rich synthwave dusk/dawn haze
     this.dayFogColor = new Color(this.dayEnv.fog.color);
     this.stormFogColor = new Color(0x0b0f1c);
@@ -203,6 +207,13 @@ class WeatherSystem {
     // Update continuous rain sound level smoothly with rainIntensity
     this.updateRainAudio();
 
+    // Smoothly blend district fog palette as player flies between city sectors
+    if (playerPos) {
+      const district = getDistrictAt(playerPos.x, playerPos.z);
+      this.targetDistrictFogColor.setHex(district.fogTintHex);
+      this.districtFogColor.lerp(this.targetDistrictFogColor, Math.min(1, dt * 0.8));
+    }
+
     // 4. Apply environment lighting, fog, twilight haze, sky, bloom, emissive
     this.applyEnvironment(this.lightningIntensity);
 
@@ -282,8 +293,8 @@ class WeatherSystem {
       this.lastSkyIsDay = isDaySky;
     }
 
-    // Smooth fog color: Night -> Twilight -> Day, plus smooth storm darkening & lightning lift
-    this.currentFogColor.copy(this.nightFogColor).lerp(this.dayFogColor, t);
+    // Smooth fog color: District Night Palette -> Twilight -> Day, plus smooth storm darkening & lightning lift
+    this.currentFogColor.copy(this.districtFogColor).lerp(this.dayFogColor, t);
     this.currentFogColor.lerp(this.twilightFogColor, twilight * 0.45);
     if (this.stormIntensity > 0.01) {
       this.currentFogColor.lerp(this.stormFogColor, 0.38 * this.stormIntensity);
