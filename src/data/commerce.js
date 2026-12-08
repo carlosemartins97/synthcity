@@ -9,3 +9,25 @@ export const LONG_RANGE_RADAR = {
 
 export const BASE_SIGNAL_RANGE = 360;
 export const BASE_CARGO_RANGE = 1200;
+
+export const CONTRACT_SCANNER = {
+  id: 'contract_scanner',
+  name: 'SCANNER DE CONTRATOS',
+  price: 300,
+  dockId: 'dock_core'
+};
+
+// Avenue intersection coordinates in the canonical city.
+export const SIDE_CONTRACTS = [
+  { id: 'relay', name: 'RETRANSMISSOR DE EMERGÊNCIA', pickup: [3, 5], dropoff: [5, 11], reward: 220 },
+  { id: 'filters', name: 'FILTROS DE CHUVA', pickup: [-2, 8], dropoff: [-9, 4], reward: 260 },
+  { id: 'parts', name: 'PEÇAS DE REPOSIÇÃO', pickup: [-8, -3], dropoff: [3, -7], reward: 300 },
+  { id: 'batteries', name: 'BATERIAS DE RESERVA', pickup: [8, -4], dropoff: [4, 4], reward: 270 }
+];
+
+export const SIGNAL_BROKER = {
+  dockId: 'dock_violet',
+  leadPrice: 30,
+  revealPrice: 65,
+  leadRadius: 90
+};

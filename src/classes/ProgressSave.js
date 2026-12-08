@@ -17,6 +17,9 @@ export class ProgressSave {
       equipment: [],
       commerceUnlocked: false,
       checkpoint: null,
+      sideContract: null,
+      sideContractsCompleted: 0,
+      signalIntel: {},
       episode: null
     };
 

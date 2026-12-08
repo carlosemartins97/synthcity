@@ -40,6 +40,7 @@ import { MapSystem } from './classes/MapSystem.js';
 import { DialogueSystem } from './classes/DialogueSystem.js';
 import { CourierSystem } from './classes/CourierSystem.js';
 import { ProgressSave } from './classes/ProgressSave.js';
+import { SideContracts } from './classes/SideContracts.js';
 import { WorldEvents } from './classes/WorldEvents.js';
 import { CityReactivity } from './classes/CityReactivity.js';
 import { CANONICAL_WORLD_SEED, CITY_HALF_BLOCKS } from './data/districts.js';
@@ -357,6 +358,7 @@ class Game {
       } else {
         this.courier.startEpisode({ keepAutopilot: true, deferIntro: true });
       }
+      this.sideContracts.restoreRoute();
     }
 
     this.canvasOpacity = 1;
@@ -589,6 +591,9 @@ class Game {
         player: this.player,
         locale: 'pt-BR'
       });
+      this.sideContracts = new SideContracts({
+        progress: this.progress, mapSystem: this.mapSystem, player: this.player, courier: this.courier
+      });
     }
 
     // Living world events: advertising blimps, aerial police chases, S.O.S. lost cargo & district tracker
@@ -605,6 +610,7 @@ class Game {
     if (this.settings.mode === 'drive') {
       this.cityReactivity = new CityReactivity({
         progress: this.progress,
+        sideContracts: this.sideContracts,
         scene: this.scene,
         player: this.player,
         dialogue: this.dialogue,

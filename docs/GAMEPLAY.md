@@ -18,11 +18,13 @@ Guia completo de controles, mecânicas de voo, câmera, turbo, colisões, clima/
 | `Mouse` | 1ª Pessoa: olhar livre pela cabine · 3ª Pessoa: orbitar ao redor do spinner |
 | `Scroll` | Zoom (ajuste de FOV base) |
 | `M` | Abre / fecha o **Mapa Geral Tático** (zoom, pan, marcar/mover Pin único) |
-| `N` | Alterna a rota ativa do GPS e Autopilot entre **Missão** e **Pin personalizado** |
+| `N` | Alterna a rota ativa do GPS e Autopilot entre **Missão**, **Contrato extra** e **Pin personalizado**, quando disponíveis |
 | `J` | Inicia o **Modo Entrega — Episódio 01 (Turno da Meia-Noite)** |
 | `F` | Avança / completa a fala atual no rádio (comms) |
-| `1` / `2` / `3` | Seleciona resposta em diálogos (`1`/`2`) ou reparo, comida e saída no **Sky-Dock** |
-| `4` / `5` | Registra retorno na **Cápsula** / compra o Radar na **Cloudline Supply** quando disponível |
+| `1` / `2` | Seleciona resposta em diálogos ou usa reparo e comida no **Sky-Dock** |
+| `3` | Registra o retorno na **Cápsula** |
+| `4` / `5` | Usa as opções comerciais da **Cloudline Supply** ou do **Corretor** |
+| `4` ou `6` | Fecha o painel do Sky-Dock. Use `4` no Emerald e Crimson ou `6` no Central e Violet |
 | `B` | Alterna estação de rádio (**ALL MIX → NIGHT DRIVE → CHILL WAVE**) |
 | `[` / `]` | Música anterior / próxima faixa no rádio |
 | `P` | Pausar / retomar música |
@@ -133,7 +135,7 @@ Inspirado em **Cloudpunk**, o modo de entregas traz narrativa pelo rádio com le
   - Ao desacelerar/pairar sobre o heliponto, abre o painel centralizado:
     - **`[1]`** Reparar Casco 100% + Turbo (`40₵`, ou cortesia se estiver com casco cheio/sem créditos).
     - **`[2]`** Comprar comida/bebida local (`25₵`) → ativa **⚡ OVERCLOCK** (recarga +40% e menor consumo de turbo por 3 minutos) + diálogo exclusivo da `NORA-7`.
-    - **`[3]`** Sair do painel.
+    - **`[3]`** Registrar retorno na Cápsula. A última opção fecha o painel.
 - **8 Caixas-Pretas / Sinais Ocultos (Lore + Créditos):**
   - 2 por distrito, exibidas como círculos tracejados **`? SINAL`** no Mapa (`M`).
   - Ao chegar a menos de `360m`, surge o **Radar de Proximidade** no topo da tela acompanhado de sonar sonoro; coletar rende **`+150₵`**, salva no `localStorage` e reproduz a memória dublada pela `NORA-7`.
@@ -143,6 +145,12 @@ Inspirado em **Cloudpunk**, o modo de entregas traz narrativa pelo rádio com le
 
 ## 8. Cápsula, Carteira e Cloudline Supply
 
-- **Cápsula (`4`):** paire sobre qualquer Sky-Dock aberto para registrar o ponto de retorno e o casco. O painel mostra saldo, ganhos, gastos e Caixas-Pretas encontradas no turno. Ao reabrir o jogo no mesmo navegador, o spinner volta a essa doca com a etapa atual do contrato. Antes de escolher uma Cápsula, o retorno é no Sky-Dock Central.
+- **Cápsula (`3`):** paire sobre qualquer Sky-Dock aberto para registrar o ponto de retorno e o casco. O painel mostra saldo, ganhos, gastos e Caixas-Pretas encontradas no turno. Ao reabrir o jogo no mesmo navegador, o spinner volta a essa doca com a etapa atual do contrato. Antes de escolher uma Cápsula, o retorno é no Sky-Dock Central.
 - **Carteira local:** entregas, S.O.S. e Caixas-Pretas depositam créditos no mesmo saldo. Compras e etapas do episódio são gravadas automaticamente. Recomeçar o episódio com `J` reinicia o resumo do turno e mantém saldo, coleção e equipamento.
-- **Cloudline Supply (`5`):** fica no Sky-Dock Central e abre depois da primeira entrega. O Radar custa **250₵** e é equipado na hora. O sonar de Caixas-Pretas passa de **360 m para 600 m**. O alcance do indicador de S.O.S. no minimapa passa de **1.200 m para 2.400 m**. O mapa geral continua mostrando o S.O.S. ativo.
+- **Cloudline Supply (`4`):** fica no Sky-Dock Central e abre depois da primeira entrega. O Radar custa **250₵** e é equipado na hora. O sonar de Caixas-Pretas passa de **360 m para 600 m**. O alcance do indicador de S.O.S. no minimapa passa de **1.200 m para 2.400 m**. O mapa geral continua mostrando o S.O.S. ativo.
+
+## 9. Contratos Extras e Corretor
+
+- **Scanner de Contratos (`5`):** custa **300₵** na Cloudline Supply do Sky-Dock Central e abre após a primeira entrega. Depois de instalar, pressione `5` novamente para aceitar a oferta exibida. Há um contrato extra ativo por vez, entre quatro rotas que voltam ao catálogo em sequência.
+- **Rota extra:** siga o marcador ciano e chegue ao ponto de coleta e ao ponto de entrega a até **85 m de altitude**. Use `N` ou clique nos marcadores do mapa para alternar entre o extra, o episódio e o pin pessoal. A Cápsula preserva a etapa do contrato extra. Ao concluir, o pagamento entra na carteira e a rota do episódio volta a ficar ativa, se houver.
+- **Corretor de Informações:** funciona no **Violet Garage** após a primeira entrega. Pressione `4` para reduzir a área de busca da Caixa oferecida a **90 m** por **30₵**, ou `5` para revelar a posição por **65₵**. Se você já comprou a pista daquela Caixa, a revelação custa os **35₵** restantes. Abra `M` e clique no marcador roxo para usar a posição revelada como pin do GPS. O mapa guarda a informação comprada até a coleta.

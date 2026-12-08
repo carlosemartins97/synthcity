@@ -19,12 +19,13 @@ import {
 } from '../data/reactive_city.js';
 import { buildSkyDockShop } from './SkyDockBuilder.js';
 
-import { BASE_SIGNAL_RANGE, LONG_RANGE_RADAR } from '../data/commerce.js';
+import { BASE_SIGNAL_RANGE, CONTRACT_SCANNER, LONG_RANGE_RADAR, SIGNAL_BROKER } from '../data/commerce.js';
 
 class CityReactivity {
 
   constructor(params) {
     this.progress = params.progress;
+    this.sideContracts = params.sideContracts;
     this.scene = params.scene;
     this.player = params.player;
     this.dialogue = params.dialogue;
@@ -46,8 +47,16 @@ class CityReactivity {
     this.dockStatusEl = document.getElementById('skydockStatus');
     this.dockOpt1El = document.getElementById('skydockOpt1');
     this.dockOpt2El = document.getElementById('skydockOpt2');
+    this.dockExitKeyEl = document.getElementById('skydockExitKey');
     this.dockRadarEl = document.getElementById('skydockRadar');
     this.dockRadarStatusEl = document.getElementById('skydockRadarStatus');
+    this.dockScannerEl = document.getElementById('skydockScanner');
+    this.dockScannerLabelEl = document.getElementById('skydockScannerLabel');
+    this.dockScannerStatusEl = document.getElementById('skydockScannerStatus');
+    this.dockBrokerEl = document.getElementById('skydockBroker');
+    this.dockBrokerTargetEl = document.getElementById('skydockBrokerTarget');
+    this.dockBrokerLeadPriceEl = document.getElementById('skydockBrokerLeadPrice');
+    this.dockBrokerRevealPriceEl = document.getElementById('skydockBrokerRevealPrice');
     this.capsuleSummaryEl = document.getElementById('skydockCapsuleSummary');
     this.capsuleSummaryOpen = false;
     this.initSkyDocks();
@@ -186,26 +195,37 @@ class CityReactivity {
 
       const dialogueChoiceOpen = this.dialogue && this.dialogue.hasActiveChoice();
       if (!dialogueChoiceOpen) {
+        const dockId = this.activeDock.id;
+        const exitKey = this.dockExitKey(dockId);
         if (controller.key_pressed_1) {
           this.handleDockRepair();
         } else if (controller.key_pressed_2) {
           this.handleDockFood();
-        } else if (controller.key_pressed_4) {
-          this.saveCheckpoint();
-        } else if (controller.key_pressed_5) {
-          this.buyRadar();
         } else if (controller.key_pressed_3) {
-          this.dismissedDockId = this.activeDock.id;
+          this.saveCheckpoint();
+        } else if (controller[`key_pressed_${exitKey}`]) {
+          this.dismissedDockId = dockId;
           this.closeDockMenu();
+        } else if (controller.key_pressed_4) {
+          if (dockId === SIGNAL_BROKER.dockId) this.buySignalIntel('area');
+          else this.buyRadar();
+        } else if (controller.key_pressed_5) {
+          if (dockId === SIGNAL_BROKER.dockId) this.buySignalIntel('exact');
+          else this.useScanner();
         }
       }
     }
+  }
+
+  dockExitKey(dockId) {
+    return dockId === CONTRACT_SCANNER.dockId || dockId === SIGNAL_BROKER.dockId ? 6 : 4;
   }
 
   openDockMenu(dockCfg) {
     this.activeDock = dockCfg;
     this.capsuleSummaryOpen = false;
     this.lastRenderedMenuSig = '';
+    this.dockExitKeyEl.textContent = this.dockExitKey(dockCfg.id);
     if (this.dockPanelEl) {
       this.dockPanelEl.style.display = 'block';
       this.dockPanelEl.style.borderColor = dockCfg.cssColor;
@@ -219,11 +239,13 @@ class CityReactivity {
     const hull = this.player ? Math.round(this.player.hull) : 100;
     const credits = this.courier ? this.courier.credits : 0;
 
-    // Skip DOM / innerHTML updates unless dock, hull, or credits actually changed
-    const { commerceUnlocked, earned, spent, turnSignals, checkpoint } = this.progress.data;
+    // Most frames have no panel changes. Use the snapshot as the progress change signal.
+    const data = this.progress.data;
+    const { commerceUnlocked, earned, spent, turnSignals } = data;
     const radarOwned = this.progress.hasEquipment(LONG_RANGE_RADAR.id);
-    const sig = `${cfg.id}|${hull}|${credits}|${commerceUnlocked}|${radarOwned}|${this.capsuleSummaryOpen}|${earned}|${spent}|${turnSignals}|${checkpoint?.dockId}`;
-    if (sig === this.lastRenderedMenuSig) return;
+    const sig = `${cfg.id}|${hull}|${this.capsuleSummaryOpen}`;
+    if (sig === this.lastRenderedMenuSig && data === this.lastRenderedProgress) return;
+    this.lastRenderedProgress = data;
     this.lastRenderedMenuSig = sig;
 
     const needsRepair = hull < 98;
@@ -244,6 +266,7 @@ class CityReactivity {
       this.dockRadarStatusEl.textContent = radarOwned ? 'ATIVO'
         : commerceUnlocked ? `${LONG_RANGE_RADAR.price}₵` : 'APÓS 1ª ENTREGA';
     }
+    this.renderCommerce(cfg, commerceUnlocked);
     if (this.capsuleSummaryEl) {
       this.capsuleSummaryEl.hidden = !this.capsuleSummaryOpen;
       if (this.capsuleSummaryOpen) {
@@ -257,6 +280,107 @@ class CityReactivity {
     if (this.dockOpt2El) {
       this.dockOpt2El.innerHTML = `<span class="skydock-key">2</span><span>${cfg.foodName} (+TURBO 3M)</span><span class="skydock-price">${cfg.foodPrice}₵</span>`;
     }
+  }
+
+  renderCommerce(dock, unlocked) {
+    const cloudline = dock.id === CONTRACT_SCANNER.dockId;
+    this.dockScannerEl.hidden = !cloudline;
+    if (cloudline) {
+      const owned = this.progress.hasEquipment(CONTRACT_SCANNER.id);
+      const active = this.sideContracts.active;
+      this.dockScannerLabelEl.textContent = owned && !active
+        ? `ACEITAR · ${this.sideContracts.offer.name}`
+        : 'CLOUDLINE SUPPLY · SCANNER';
+      this.dockScannerStatusEl.textContent = !unlocked ? 'APÓS 1ª ENTREGA'
+        : !owned ? `${CONTRACT_SCANNER.price}₵`
+        : active ? 'EM ANDAMENTO' : `+${this.sideContracts.offer.reward}₵`;
+    }
+
+    const broker = dock.id === SIGNAL_BROKER.dockId;
+    this.dockBrokerEl.hidden = !broker;
+    if (!broker) return;
+
+    const offer = unlocked ? this.getSignalIntelOffer() : null;
+    this.dockBrokerTargetEl.textContent = offer
+      ? `CORRETOR DE INFORMAÇÕES · ${offer.signal.cfg.code}`
+      : this.getBrokerAvailabilityMessage();
+    this.dockBrokerLeadPriceEl.textContent = !offer ? 'INDISPONÍVEL'
+      : offer.hasLead ? 'COMPRADA' : `${SIGNAL_BROKER.leadPrice}₵`;
+    this.dockBrokerRevealPriceEl.textContent = offer ? `${offer.revealPrice}₵` : 'INDISPONÍVEL';
+  }
+
+  getBrokerAvailabilityMessage() {
+    if (!this.progress.data.commerceUnlocked) return 'CORRETOR · ABRE APÓS A PRIMEIRA ENTREGA';
+    return this.hiddenSignals.every(signal => signal.collected)
+      ? 'CORRETOR · TODAS AS CAIXAS-PRETAS JÁ FORAM COLETADAS'
+      : 'CORRETOR · POSIÇÕES RESTANTES JÁ REVELADAS NO MAPA';
+  }
+
+  getSignalIntelOffer() {
+    const intel = this.progress.data.signalIntel;
+    const signal = this.hiddenSignals.find(item => !item.collected && intel[item.cfg.id] !== 'exact');
+    if (!signal) return null;
+    const hasLead = intel[signal.cfg.id] === 'area';
+    const revealPrice = SIGNAL_BROKER.revealPrice - (hasLead ? SIGNAL_BROKER.leadPrice : 0);
+    return { signal, hasLead, revealPrice };
+  }
+
+  buySignalIntel(level) {
+    if (this.activeDock?.id !== SIGNAL_BROKER.dockId) return;
+
+    const offer = this.progress.data.commerceUnlocked ? this.getSignalIntelOffer() : null;
+    if (!offer) {
+      this.mapSystem.showToast(`>> ${this.getBrokerAvailabilityMessage()} <<`);
+      return;
+    }
+    if (level === 'area' && offer.hasLead) {
+      this.mapSystem.showToast('>> PISTA JÁ COMPRADA · CONFIRA A ÁREA NO MAPA <<');
+      return;
+    }
+
+    const cost = level === 'area' ? SIGNAL_BROKER.leadPrice : offer.revealPrice;
+    const { id, code } = offer.signal.cfg;
+    const signalIntel = { ...this.progress.data.signalIntel, [id]: level };
+    if (!this.progress.commit({ signalIntel }, -cost)) {
+      this.mapSystem.showToast(`>> CRÉDITOS INSUFICIENTES (${cost}₵) <<`);
+      return;
+    }
+
+    this.courier.updateCreditsHud();
+    this.renderDockMenuText();
+    this.playChime();
+    const result = level === 'area' ? 'BUSCA REDUZIDA A 90M' : 'POSIÇÃO EXATA · CLIQUE NO MARCADOR NO MAPA';
+    this.mapSystem.showToast(`>> ${code}: ${result} (−${cost}₵) <<`);
+  }
+
+  useScanner() {
+    if (this.activeDock.id !== CONTRACT_SCANNER.dockId) return;
+
+    let message;
+    if (!this.progress.data.commerceUnlocked) {
+      message = 'CLOUDLINE SUPPLY ABRE APÓS A PRIMEIRA ENTREGA';
+    } else if (!this.progress.hasEquipment(CONTRACT_SCANNER.id)) {
+      if (!this.progress.buy(CONTRACT_SCANNER)) {
+        this.mapSystem.showToast(`>> CRÉDITOS INSUFICIENTES (${CONTRACT_SCANNER.price}₵) <<`);
+        return;
+      }
+      message = `SCANNER INSTALADO (−${CONTRACT_SCANNER.price}₵) · [5] ACEITAR CONTRATO`;
+      this.courier.updateCreditsHud();
+      this.playChime();
+    } else if (this.sideContracts.accept()) {
+      message = 'CONTRATO EXTRA ACEITO · SIGA A ROTA CIANO ABAIXO DE 85M';
+      this.dismissedDockId = this.activeDock.id;
+      this.closeDockMenu();
+      this.playChime();
+    } else {
+      this.mapSystem.selectRoute('side');
+      message = 'CONTRATO EXTRA EM ANDAMENTO · ROTA CIANO ATIVA';
+      this.dismissedDockId = this.activeDock.id;
+      this.closeDockMenu();
+    }
+
+    this.renderDockMenuText();
+    this.mapSystem.showToast(`>> ${message} <<`);
   }
 
   restoreCheckpoint() {
@@ -462,6 +586,7 @@ class CityReactivity {
     if (!this.progress.collectSignal(sig.cfg.id, sig.cfg.reward)) return;
     sig.collected = true;
     sig.group.visible = false;
+    if (this.mapSystem.customWaypoint?.signalId === sig.cfg.id) this.mapSystem.clearCustomWaypoint();
     this.courier.updateCreditsHud();
     this.playChime();
     const totalFound = this.progress.data.collectedIds.length;

@@ -1,4 +1,4 @@
-import { BASE_CARGO_RANGE, LONG_RANGE_RADAR } from '../data/commerce.js';
+import { BASE_CARGO_RANGE, LONG_RANGE_RADAR, SIGNAL_BROKER } from '../data/commerce.js';
 import {
   Group,
   Mesh,
@@ -22,6 +22,11 @@ import {
   DISTRICT_ZONES
 } from '../data/districts.js';
 import { getSkyDockAtBlock, isNearSkyDockBlock } from '../data/reactive_city.js';
+
+const ROUTE_LABELS = { mission: 'MISSÃO', side: 'CONTRATO EXTRA', custom: 'PIN' };
+const ROUTE_ORDER = Object.keys(ROUTE_LABELS);
+const SIDE_COLOR = 0x4df3ff;
+const SIGNAL_COLOR = 0xc56bff;
 
 class MapSystem {
 
@@ -47,14 +52,13 @@ class MapSystem {
     this.playerY = 250;
     this.playerDir = 0;
 
-    // Waypoint system:
-    // - missionWaypoint: protected active courier objective
-    // - customWaypoint: single user-placed custom pin (never overwrites mission)
-    // - navPreference: 'mission' | 'custom' (toggled with N when both exist)
+    // Courier objectives and the personal pin keep independent routes.
     this.missionWaypoint = null; // { x, z, label, color, cssColor }
+    this.sideWaypoint = null;
     this.customWaypoint = null;  // { x, z, label, color, cssColor }
     this.navPreference = 'mission';
     this.onWaypointReached = null;
+    this.onSideWaypointReached = null;
     this.toastTimer = null;
 
     // Persistent GPS Avenue Route state (NEVER resets mid-block!)
@@ -98,6 +102,10 @@ class MapSystem {
     this.customBeacon = this.createBeacon(0xff00ff);
     this.customBeacon.group.visible = false;
     this.scene.add(this.customBeacon.group);
+
+    this.sideBeacon = this.createBeacon(SIDE_COLOR);
+    this.sideBeacon.group.visible = false;
+    this.scene.add(this.sideBeacon.group);
 
     this.beaconPulse = 0;
 
@@ -182,28 +190,23 @@ class MapSystem {
   }
 
   getActiveNavTarget() {
-    if (this.missionWaypoint && this.customWaypoint) {
-      return this.navPreference === 'custom' ? this.customWaypoint : this.missionWaypoint;
-    }
-    if (this.missionWaypoint) return this.missionWaypoint;
-    if (this.customWaypoint) return this.customWaypoint;
-    return null;
+    return this[this.navPreference + 'Waypoint']
+      || this.missionWaypoint || this.sideWaypoint || this.customWaypoint;
+  }
+
+  selectRoute(route) {
+    this.navPreference = route;
+    this.computeGpsRoute(true);
+    this.updateWaypointLabels();
   }
 
   toggleActiveRoute() {
-    if (this.missionWaypoint && this.customWaypoint) {
-      this.navPreference = (this.navPreference === 'mission') ? 'custom' : 'mission';
-      this.computeGpsRoute(true);
-      this.updateWaypointLabels();
-      const label = this.navPreference === 'mission'
-        ? `MISSÃO (${this.missionWaypoint.label})`
-        : 'PIN PERSONALIZADO';
-      this.showToast(`>> ROTA ATIVA: ${label} <<`);
-    } else if (this.missionWaypoint) {
-      this.showToast('>> APENAS ROTA DA MISSÃO ATIVA <<');
-    } else if (this.customWaypoint) {
-      this.showToast('>> APENAS PIN PERSONALIZADO ATIVO <<');
-    }
+    const routes = ROUTE_ORDER.filter(route => this[route + 'Waypoint']);
+    if (routes.length === 0) return;
+    const current = routes.findIndex(route => this[route + 'Waypoint'] === this.getActiveNavTarget());
+    const next = routes[(current + 1) % routes.length];
+    this.selectRoute(next);
+    this.showToast(`>> ROTA ATIVA: ${ROUTE_LABELS[next]} <<`);
   }
 
   // Distance from point (px, pz) to line segment A -> B, plus projection factor t in [0, 1]
@@ -504,7 +507,7 @@ class MapSystem {
   setMissionWaypoint(x, z, label = 'MISSION', colorHex = 0xffaa33) {
     const cssColor = '#' + colorHex.toString(16).padStart(6, '0');
     this.missionWaypoint = { x, z, label, color: colorHex, cssColor };
-    this.navPreference = 'mission';
+    if (!this.sideWaypoint) this.navPreference = 'mission';
     this.missionBeacon.group.position.set(x, 0, z);
     this.missionBeacon.group.visible = true;
     this.missionBeacon.outerMat.color.setHex(colorHex);
@@ -521,6 +524,19 @@ class MapSystem {
     this.updateWaypointLabels();
   }
 
+  setSideWaypoint(x, z, label) {
+    this.sideWaypoint = { x, z, label, color: SIDE_COLOR, cssColor: '#4df3ff' };
+    this.sideBeacon.group.position.set(x, 0, z);
+    this.sideBeacon.group.visible = true;
+    this.selectRoute('side');
+  }
+
+  clearSideWaypoint() {
+    this.sideWaypoint = null;
+    this.sideBeacon.group.visible = false;
+    this.selectRoute('mission');
+  }
+
   // Single custom pin: placing a new pin moves/replaces only the custom pin (never touches the mission)
   setCustomWaypoint(x, z, label = 'PIN', colorHex = 0xff00ff) {
     const cssColor = '#' + colorHex.toString(16).padStart(6, '0');
@@ -530,7 +546,7 @@ class MapSystem {
     this.customBeacon.outerMat.color.setHex(colorHex);
     this.customBeacon.ringMat.color.setHex(colorHex);
     this.customBeacon.diamondMat.color.setHex(colorHex);
-    if (!this.missionWaypoint) {
+    if (!this.missionWaypoint && !this.sideWaypoint) {
       this.navPreference = 'custom';
     }
     this.computeGpsRoute(true);
@@ -540,8 +556,8 @@ class MapSystem {
   clearCustomWaypoint() {
     this.customWaypoint = null;
     this.customBeacon.group.visible = false;
-    if (this.missionWaypoint) {
-      this.navPreference = 'mission';
+    if (this.navPreference === 'custom') {
+      this.navPreference = this.missionWaypoint ? 'mission' : 'side';
     }
     this.computeGpsRoute(true);
     this.updateWaypointLabels();
@@ -817,19 +833,15 @@ class MapSystem {
   updateWaypointLabels() {
     if (this.fullMapWaypointInfoEl) {
       const parts = [];
-      if (this.missionWaypoint) {
-        const md = Math.round(Math.hypot(this.missionWaypoint.x - this.playerX, this.missionWaypoint.z - this.playerZ));
-        const star = this.navPreference === 'mission' ? ' ★' : '';
-        parts.push(`MISSÃO${star}: ${md}M`);
+      const active = this.getActiveNavTarget();
+      for (const route of ROUTE_ORDER) {
+        const waypoint = this[route + 'Waypoint'];
+        if (!waypoint) continue;
+        const dist = Math.round(Math.hypot(waypoint.x - this.playerX, waypoint.z - this.playerZ));
+        const star = waypoint === active ? ' ★' : '';
+        parts.push(`${ROUTE_LABELS[route]}${star}: ${dist}M`);
       }
-      if (this.customWaypoint) {
-        const cd = Math.round(Math.hypot(this.customWaypoint.x - this.playerX, this.customWaypoint.z - this.playerZ));
-        const star = (this.navPreference === 'custom' || !this.missionWaypoint) ? ' ★' : '';
-        parts.push(`PIN${star}: ${cd}M`);
-      }
-      const hint = (this.missionWaypoint && this.customWaypoint)
-        ? ' · [N] TROCAR ROTA ATIVA'
-        : ' · CLIQUE NO MAPA P/ MARCAR PIN';
+      const hint = parts.length > 1 ? ' · [N] TROCAR ROTA ATIVA' : ' · CLIQUE NO MAPA P/ MARCAR PIN';
       this.fullMapWaypointInfoEl.textContent = parts.length > 0
         ? parts.join(' | ') + hint
         : 'CLIQUE NO MAPA P/ MARCAR PIN · ARRASTE PAN · SCROLL ZOOM';
@@ -937,30 +949,31 @@ class MapSystem {
         const cx = this.fullMapCanvas.width * 0.5;
         const cy = this.fullMapCanvas.height * 0.5;
 
-        // Check if user clicked on the Mission marker to focus its route
-        if (this.missionWaypoint) {
-          const mpx = cx - (this.missionWaypoint.x - this.mapCenterX) * this.mapScale;
-          const mpy = cy - (this.missionWaypoint.z - this.mapCenterZ) * this.mapScale;
-          if (Math.hypot(mx - mpx, my - mpy) <= 20) {
-            this.navPreference = 'mission';
-            this.computeGpsRoute(true);
-            this.updateWaypointLabels();
+        const hit = (x, z, radius) => Math.hypot(
+          mx - (cx - (x - this.mapCenterX) * this.mapScale),
+          my - (cy - (z - this.mapCenterZ) * this.mapScale)
+        ) <= radius;
+
+        for (const route of ROUTE_ORDER) {
+          const waypoint = this[route + 'Waypoint'];
+          if (waypoint && hit(waypoint.x, waypoint.z, 16)) {
+            this.selectRoute(route);
             this.renderFullMap();
             return;
           }
         }
 
-        // Check if user clicked on the existing Custom Pin to focus its route
-        if (this.customWaypoint) {
-          const cpx = cx - (this.customWaypoint.x - this.mapCenterX) * this.mapScale;
-          const cpy = cy - (this.customWaypoint.z - this.mapCenterZ) * this.mapScale;
-          if (Math.hypot(mx - cpx, my - cpy) <= 20) {
-            this.navPreference = 'custom';
-            this.computeGpsRoute(true);
-            this.updateWaypointLabels();
-            this.renderFullMap();
-            return;
-          }
+        const signals = window.game?.cityReactivity?.hiddenSignals ?? [];
+        const intel = window.game?.progress?.data.signalIntel;
+        const revealed = signals.find(({cfg, collected}) =>
+          !collected && intel?.[cfg.id] === 'exact' && hit(cfg.x, cfg.z, 13));
+        if (revealed) {
+          const { x, z, code, id } = revealed.cfg;
+          this.setCustomWaypoint(x, z, code, SIGNAL_COLOR);
+          this.customWaypoint.signalId = id;
+          this.selectRoute('custom');
+          this.renderFullMap();
+          return;
         }
 
         // Otherwise place/move the single Custom Pin (clamped strictly inside the 6km city & snapped to avenue intersection)
@@ -1029,15 +1042,23 @@ class MapSystem {
     // Animate & check active mission beacon
     if (this.missionWaypoint && this.missionBeacon.group.visible) {
       const dist = this.animateBeacon(this.missionBeacon, this.missionWaypoint.x, this.missionWaypoint.z, dt);
-      if (dist < 42 && this.onWaypointReached) {
+      if (dist < 42 && this.getActiveNavTarget() !== this.sideWaypoint && this.onWaypointReached) {
         this.onWaypointReached(this.missionWaypoint);
+      }
+    }
+
+    if (this.sideWaypoint) {
+      const { x, z } = this.sideWaypoint;
+      const dist = this.animateBeacon(this.sideBeacon, x, z, dt);
+      if (dist < 42 && this.playerY <= 85 && this.getActiveNavTarget() === this.sideWaypoint) {
+        this.onSideWaypointReached?.();
       }
     }
 
     // Animate & check single custom pin beacon
     if (this.customWaypoint && this.customBeacon.group.visible) {
       const dist = this.animateBeacon(this.customBeacon, this.customWaypoint.x, this.customWaypoint.z, dt);
-      if (dist < 42) {
+      if (dist < 42 && this.getActiveNavTarget() === this.customWaypoint) {
         this.clearCustomWaypoint();
         this.showToast('>> PIN ALCANÇADO — MODO MANUAL <<');
         if (window.game && window.game.player && typeof window.game.player.disengageAutopilotAndHover === 'function') {
@@ -1191,6 +1212,9 @@ class MapSystem {
 
     if (this.customWaypoint) {
       drawPinOnRadar(this.customWaypoint, navTarget === this.customWaypoint);
+    }
+    if (this.sideWaypoint) {
+      drawPinOnRadar(this.sideWaypoint, navTarget === this.sideWaypoint);
     }
     if (this.missionWaypoint) {
       drawPinOnRadar(this.missionWaypoint, navTarget === this.missionWaypoint);
@@ -1523,7 +1547,7 @@ class MapSystem {
       ctx.fill();
 
       const dist = Math.round(Math.hypot(wp.x - this.playerX, wp.z - this.playerZ));
-      const tag = (isActiveTarget && this.missionWaypoint && this.customWaypoint) ? ' ★' : '';
+      const tag = isActiveTarget ? ' ★' : '';
       ctx.fillStyle = wpColor;
       ctx.font = ((isMission || isActiveTarget) ? 'bold 12px' : '11px') + ' "Share Tech Mono", monospace';
       ctx.textAlign = 'left';
@@ -1533,6 +1557,9 @@ class MapSystem {
     if (this.customWaypoint) {
       drawFullMapMarker(this.customWaypoint, false);
     }
+    if (this.sideWaypoint) {
+      drawFullMapMarker(this.sideWaypoint, false);
+    }
     if (this.missionWaypoint) {
       drawFullMapMarker(this.missionWaypoint, true);
     }
@@ -1540,13 +1567,25 @@ class MapSystem {
     // Draw Sky-Docks & Hidden Black Box approximate search zones on Full Map
     const reactivity = (window.game && window.game.cityReactivity) ? window.game.cityReactivity : null;
     if (reactivity) {
-      // Uncollected Hidden Signals: dashed search circles
+      const intel = reactivity.progress.data.signalIntel;
+      // Uncollected signals show the best information available to the player.
       for (let i = 0; i < reactivity.hiddenSignals.length; i++) {
         const sig = reactivity.hiddenSignals[i];
         if (sig.collected) continue;
-        const sx = cx - (sig.searchX - this.mapCenterX) * scale;
-        const sy = cy - (sig.searchZ - this.mapCenterZ) * scale;
-        const rPx = Math.max(12, sig.searchRadius * scale);
+        const knowledge = intel[sig.cfg.id];
+        if (knowledge === 'exact') {
+          if (this.customWaypoint?.signalId !== sig.cfg.id) {
+            const { x, z, code } = sig.cfg;
+            drawFullMapMarker({ x, z, label: code, cssColor: '#c56bff' }, false);
+          }
+          continue;
+        }
+        const refined = knowledge === 'area';
+        const x = refined ? sig.cfg.x + sig.cfg.searchOffsetX * 0.35 : sig.searchX;
+        const z = refined ? sig.cfg.z + sig.cfg.searchOffsetZ * 0.35 : sig.searchZ;
+        const sx = toScreenX(x);
+        const sy = toScreenY(z);
+        const rPx = Math.max(5, (refined ? SIGNAL_BROKER.leadRadius : sig.searchRadius) * scale);
         ctx.save();
         ctx.beginPath();
         ctx.arc(sx, sy, rPx, 0, Math.PI * 2);
@@ -1561,7 +1600,7 @@ class MapSystem {
         ctx.font = 'bold 11px "Share Tech Mono", monospace';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('? SINAL', sx, sy);
+        ctx.fillText(refined ? sig.cfg.code + ' · PISTA' : '? SINAL', sx, sy);
         ctx.restore();
       }
 
