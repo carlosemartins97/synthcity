@@ -39,6 +39,7 @@ import { WeatherSystem } from './classes/Weather.js';
 import { MapSystem } from './classes/MapSystem.js';
 import { DialogueSystem } from './classes/DialogueSystem.js';
 import { CourierSystem } from './classes/CourierSystem.js';
+import { ProgressSave } from './classes/ProgressSave.js';
 import { WorldEvents } from './classes/WorldEvents.js';
 import { CityReactivity } from './classes/CityReactivity.js';
 import { CANONICAL_WORLD_SEED, CITY_HALF_BLOCKS } from './data/districts.js';
@@ -350,7 +351,12 @@ class Game {
     await nextFrame();
 
     if (this.courier) {
-      this.courier.startEpisode({ keepAutopilot: true, deferIntro: true });
+      if (this.progress.data.episode) {
+        this.cityReactivity.restoreCheckpoint();
+        this.courier.restoreEpisode();
+      } else {
+        this.courier.startEpisode({ keepAutopilot: true, deferIntro: true });
+      }
     }
 
     this.canvasOpacity = 1;
@@ -571,8 +577,12 @@ class Game {
     this.dialogue = null;
     this.courier = null;
     if (this.settings.mode === 'drive') {
+      this.progress = new ProgressSave(() => {
+        this.mapSystem.showToast('>> SAVE INDISPONÍVEL NO NAVEGADOR · PROGRESSO APENAS NESTA SESSÃO <<');
+      });
       this.dialogue = new DialogueSystem({ locale: 'pt-BR' });
       this.courier = new CourierSystem({
+        progress: this.progress,
         mapSystem: this.mapSystem,
         dialogue: this.dialogue,
         weather: this.weather,
@@ -583,6 +593,7 @@ class Game {
 
     // Living world events: advertising blimps, aerial police chases, S.O.S. lost cargo & district tracker
     this.worldEvents = new WorldEvents({
+      progress: this.progress,
       scene: this.scene,
       assets: this.assets,
       mapSystem: this.mapSystem,
@@ -593,6 +604,7 @@ class Game {
     this.cityReactivity = null;
     if (this.settings.mode === 'drive') {
       this.cityReactivity = new CityReactivity({
+        progress: this.progress,
         scene: this.scene,
         player: this.player,
         dialogue: this.dialogue,

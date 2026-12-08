@@ -4,6 +4,7 @@ import { CITY_HALF_BLOCKS } from '../data/districts.js';
 class CourierSystem {
 
   constructor(params) {
+    this.progress = params.progress;
     this.mapSystem = params.mapSystem;
     this.dialogue = params.dialogue;
     this.weather = params.weather;
@@ -12,16 +13,16 @@ class CourierSystem {
 
     this.story = getStoryLocale(this.locale);
 
-    // State: 'idle' | 'pickup' | 'dropoff' | 'ending' | 'completed'
+    // State: 'idle' | 'pickup' | 'dropoff' | 'debrief' | 'ending' | 'completed'
     this.state = 'idle';
     this.contractIndex = 0;
-    this.credits = 0;
     this.completedCount = 0;
     this.ending = null;
 
     this.enRouteTriggered = false;
     this.dropoffStartDist = 0;
     this.pendingIntroLines = null;
+    this.pendingDialogueComplete = null;
 
     // Airspace ceiling during courier shift (85m keeps player deep inside neon canyons between all buildings)
     this.courierMaxAltitude = 85;
@@ -48,6 +49,58 @@ class CourierSystem {
     this.renderIdleHud();
   }
 
+  get credits() {
+    return this.progress.data.credits;
+  }
+
+  saveEpisode(changes = {}, reward = 0) {
+    const waypoint = this.mapSystem.missionWaypoint;
+    this.progress.commit({
+      ...changes,
+      episode: {
+        state: this.state,
+        contractIndex: this.contractIndex,
+        ending: this.ending,
+        dropoffStartDist: this.dropoffStartDist,
+        waypoint: waypoint ? { x: waypoint.x, z: waypoint.z } : null
+      }
+    }, reward);
+  }
+
+  restoreEpisode() {
+    const saved = this.progress.data.episode;
+    const contract = this.story.contracts[saved.contractIndex];
+    this.contractIndex = saved.contractIndex;
+    this.state = saved.state;
+    this.ending = saved.ending;
+    this.dropoffStartDist = saved.dropoffStartDist;
+    this.completedCount = saved.contractIndex + Number(['debrief', 'ending', 'completed'].includes(saved.state));
+
+    if (this.state === 'completed' || (this.state === 'ending' && this.ending)) {
+      this.finishEpisode();
+      return;
+    }
+
+    this.player.maxAltitude = this.courierMaxAltitude;
+    this.player.autoaltitude = false;
+    if (this.state === 'debrief') {
+      this.startContract(this.contractIndex + 1, true);
+      return;
+    }
+
+    if (contract.weather) this.weather?.nudgeWeather(contract.weather);
+    if (this.state === 'ending') {
+      this.pendingIntroLines = contract.onDropoff;
+      this.pendingDialogueComplete = () => this.finishEpisode();
+    } else {
+      const pickup = this.state === 'pickup';
+      this.mapSystem.setMissionWaypoint(saved.waypoint.x, saved.waypoint.z,
+        pickup ? this.story.ui.pickupObjective : this.story.ui.dropoffObjective,
+        pickup ? 0xffaa33 : 0x00ff95);
+    }
+    this.updateHud();
+  }
+
   setLocale(locale) {
     this.locale = locale;
     this.story = getStoryLocale(this.locale);
@@ -61,18 +114,18 @@ class CourierSystem {
   }
 
   isActive() {
-    return this.state === 'pickup' || this.state === 'dropoff' || this.state === 'ending';
+    return this.state === 'pickup' || this.state === 'dropoff' || this.state === 'debrief' || this.state === 'ending';
   }
 
   startEpisode(options = {}) {
     if (this.isActive()) return;
 
+    const newTurn = this.state === 'completed';
     const keepAutopilot = !!options.keepAutopilot;
     const deferIntro = !!options.deferIntro;
 
     this.story = getStoryLocale(this.locale);
     this.contractIndex = 0;
-    this.credits = 0;
     this.completedCount = 0;
     this.ending = null;
 
@@ -91,14 +144,16 @@ class CourierSystem {
       }
     }
 
-    this.startContract(0, deferIntro);
+    const turn = newTurn ? { earned: 0, spent: 0, turnSignals: 0 } : {};
+    this.startContract(0, deferIntro, turn);
   }
 
   flushPendingIntro() {
     if (this.pendingIntroLines && this.dialogue) {
       const lines = this.pendingIntroLines;
       this.pendingIntroLines = null;
-      this.dialogue.enqueue(lines);
+      this.dialogue.enqueue(lines, this.pendingDialogueComplete);
+      this.pendingDialogueComplete = null;
     }
   }
 
@@ -130,7 +185,7 @@ class CourierSystem {
     return this.mapSystem.intersectionToWorld(goalIx, goalIz);
   }
 
-  startContract(index, deferIntro = false) {
+  startContract(index, deferIntro = false, changes = {}) {
     const contract = this.story.contracts[index];
     if (!contract) {
       this.finishEpisode();
@@ -151,6 +206,7 @@ class CourierSystem {
     const dest = this.pickAvenueDestination(pos.x, pos.z, contract.pickupDist);
     this.mapSystem.setMissionWaypoint(dest.x, dest.z, this.story.ui.pickupObjective, 0xffaa33);
 
+    this.saveEpisode(changes);
     this.mapSystem.showToast(contract.title);
     this.playChime(true);
 
@@ -168,7 +224,7 @@ class CourierSystem {
 
   onMissionPointReached() {
     const contract = this.story.contracts[this.contractIndex];
-    if (!contract) return;
+    if (!contract || !['pickup', 'dropoff'].includes(this.state)) return;
 
     // Stop autopilot and hand control back to player in Manual hover mode on every objective arrival
     if (this.player && typeof this.player.disengageAutopilotAndHover === 'function') {
@@ -186,6 +242,7 @@ class CourierSystem {
       this.dropoffStartDist = Math.hypot(dest.x - pos.x, dest.z - pos.z);
       this.mapSystem.setMissionWaypoint(dest.x, dest.z, this.story.ui.dropoffObjective, 0x00ff95);
 
+      this.saveEpisode();
       this.mapSystem.showToast('>> ' + this.story.ui.dropoffObjective + ' <<');
 
       if (this.dialogue && contract.onPickup) {
@@ -194,13 +251,11 @@ class CourierSystem {
       this.updateHud();
     } else if (this.state === 'dropoff') {
       this.mapSystem.clearMissionWaypoint();
-      this.credits += contract.reward;
       this.completedCount++;
 
       const isLast = (this.contractIndex === this.story.contracts.length - 1);
-      if (isLast) {
-        this.state = 'ending';
-      }
+      this.state = isLast ? 'ending' : 'debrief';
+      this.saveEpisode({ commerceUnlocked: true }, contract.reward);
 
       if (this.dialogue && contract.onDropoff) {
         this.dialogue.enqueue(contract.onDropoff, () => {
@@ -219,17 +274,16 @@ class CourierSystem {
   }
 
   onDialogueChoice(choice) {
-    if (choice.bonusCredits) {
-      this.credits += choice.bonusCredits;
-    }
-    if (choice.ending) {
+    if (this.state === 'ending' && choice.ending && !this.ending) {
       this.ending = choice.ending;
+      this.saveEpisode({}, choice.bonusCredits || 0);
     }
     this.updateHud();
   }
 
   finishEpisode() {
     this.state = 'completed';
+    this.saveEpisode();
     if (this.player) {
       this.player.maxAltitude = this.freeMaxAltitude;
     }
@@ -284,7 +338,7 @@ class CourierSystem {
     if (this.objectiveEl) this.objectiveEl.style.display = 'none';
     if (this.gpsArrowEl) this.gpsArrowEl.parentElement.style.display = 'none';
     if (this.ceilingEl) this.ceilingEl.style.display = 'none';
-    if (this.creditsEl) this.creditsEl.textContent = `${this.story.ui.creditsLabel}: 0₵`;
+    if (this.creditsEl) this.creditsEl.textContent = `${this.story.ui.creditsLabel}: ${this.credits}₵`;
     if (this.promptEl) {
       this.promptEl.style.display = 'block';
       this.promptEl.textContent = this.story.ui.startPrompt;
@@ -307,6 +361,13 @@ class CourierSystem {
     }
   }
 
+  updateCreditsHud() {
+    if (this.creditsEl) {
+      const label = `${this.story.ui.creditsLabel}: ${this.credits}₵`;
+      if (this.creditsEl.textContent !== label) this.creditsEl.textContent = label;
+    }
+  }
+
   updateHud() {
     const contract = this.story.contracts[this.contractIndex];
     if (!contract) return;
@@ -317,10 +378,9 @@ class CourierSystem {
       this.ceilingEl.style.display = 'inline-block';
       this.ceilingEl.textContent = this.story.ui.airspaceCeiling;
     }
-    if (this.creditsEl) {
-      this.creditsEl.textContent = `${this.story.ui.creditsLabel}: ${this.credits}₵`;
-    }
+    this.updateCreditsHud();
 
+    if (this.objectiveEl && !this.mapSystem.missionWaypoint) this.objectiveEl.style.display = 'none';
     if (this.objectiveEl && this.mapSystem.missionWaypoint) {
       const dist = Math.round(Math.hypot(
         this.mapSystem.missionWaypoint.x - this.player.body.position.x,

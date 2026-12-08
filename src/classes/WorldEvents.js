@@ -25,6 +25,7 @@ class WorldEvents {
     this.assets = params.assets;
     this.mapSystem = params.mapSystem;
     this.courier = params.courier;
+    this.progress = params.progress;
 
     // 1. Advertising Blimps patrolling the skyline
     this.blimps = [];
@@ -555,8 +556,8 @@ class WorldEvents {
       this.clearLostCargo();
       this.nextCargoTimer = 45 + Math.random() * 30;
       if (this.courier) {
-        this.courier.credits += 250;
-        this.courier.updateHud();
+        this.progress.commit({}, 250);
+        this.courier.updateCreditsHud();
       }
       if (this.mapSystem) {
         this.mapSystem.showToast('>> CARGA PERDIDA COLETADA (+250₵) <<');

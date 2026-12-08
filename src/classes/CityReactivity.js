@@ -19,11 +19,12 @@ import {
 } from '../data/reactive_city.js';
 import { buildSkyDockShop } from './SkyDockBuilder.js';
 
-const BLACKBOX_STORAGE_KEY = 'synthcity_blackboxes_v1';
+import { BASE_SIGNAL_RANGE, LONG_RANGE_RADAR } from '../data/commerce.js';
 
 class CityReactivity {
 
   constructor(params) {
+    this.progress = params.progress;
     this.scene = params.scene;
     this.player = params.player;
     this.dialogue = params.dialogue;
@@ -45,10 +46,14 @@ class CityReactivity {
     this.dockStatusEl = document.getElementById('skydockStatus');
     this.dockOpt1El = document.getElementById('skydockOpt1');
     this.dockOpt2El = document.getElementById('skydockOpt2');
+    this.dockRadarEl = document.getElementById('skydockRadar');
+    this.dockRadarStatusEl = document.getElementById('skydockRadarStatus');
+    this.capsuleSummaryEl = document.getElementById('skydockCapsuleSummary');
+    this.capsuleSummaryOpen = false;
     this.initSkyDocks();
 
     // 2. Hidden Signals / Black Boxes (8 collectible lore beacons)
-    this.collectedIds = this.loadCollectedBlackBoxes();
+
     this.hiddenSignals = [];
     this.sonarCtx = null;
     this.sonarTimer = 0;
@@ -185,6 +190,10 @@ class CityReactivity {
           this.handleDockRepair();
         } else if (controller.key_pressed_2) {
           this.handleDockFood();
+        } else if (controller.key_pressed_4) {
+          this.saveCheckpoint();
+        } else if (controller.key_pressed_5) {
+          this.buyRadar();
         } else if (controller.key_pressed_3) {
           this.dismissedDockId = this.activeDock.id;
           this.closeDockMenu();
@@ -195,6 +204,7 @@ class CityReactivity {
 
   openDockMenu(dockCfg) {
     this.activeDock = dockCfg;
+    this.capsuleSummaryOpen = false;
     this.lastRenderedMenuSig = '';
     if (this.dockPanelEl) {
       this.dockPanelEl.style.display = 'block';
@@ -210,7 +220,9 @@ class CityReactivity {
     const credits = this.courier ? this.courier.credits : 0;
 
     // Skip DOM / innerHTML updates unless dock, hull, or credits actually changed
-    const sig = `${cfg.id}|${hull}|${credits}`;
+    const { commerceUnlocked, earned, spent, turnSignals, checkpoint } = this.progress.data;
+    const radarOwned = this.progress.hasEquipment(LONG_RANGE_RADAR.id);
+    const sig = `${cfg.id}|${hull}|${credits}|${commerceUnlocked}|${radarOwned}|${this.capsuleSummaryOpen}|${earned}|${spent}|${turnSignals}|${checkpoint?.dockId}`;
     if (sig === this.lastRenderedMenuSig) return;
     this.lastRenderedMenuSig = sig;
 
@@ -227,6 +239,17 @@ class CityReactivity {
     if (this.dockStatusEl) {
       this.dockStatusEl.textContent = `CASCO: ${hull}%  ·  CRÉDITOS: ${credits}₵`;
     }
+    if (this.dockRadarEl) {
+      this.dockRadarEl.hidden = cfg.id !== LONG_RANGE_RADAR.dockId;
+      this.dockRadarStatusEl.textContent = radarOwned ? 'ATIVO'
+        : commerceUnlocked ? `${LONG_RANGE_RADAR.price}₵` : 'APÓS 1ª ENTREGA';
+    }
+    if (this.capsuleSummaryEl) {
+      this.capsuleSummaryEl.hidden = !this.capsuleSummaryOpen;
+      if (this.capsuleSummaryOpen) {
+        this.capsuleSummaryEl.textContent = `TURNO · +${earned}₵ / −${spent}₵ · CAIXAS-PRETAS: ${turnSignals} · ${this.progress.saveErrorReported ? 'NESTA SESSÃO' : 'RETORNO REGISTRADO'}`;
+      }
+    }
     if (this.dockOpt1El) {
       const costText = repairCost === 0 ? 'GRÁTIS' : `${repairCost}₵`;
       this.dockOpt1El.innerHTML = `<span class="skydock-key">1</span><span>REPARAR CASCO 100% + TURBO</span><span class="skydock-price">${costText}</span>`;
@@ -234,6 +257,44 @@ class CityReactivity {
     if (this.dockOpt2El) {
       this.dockOpt2El.innerHTML = `<span class="skydock-key">2</span><span>${cfg.foodName} (+TURBO 3M)</span><span class="skydock-price">${cfg.foodPrice}₵</span>`;
     }
+  }
+
+  restoreCheckpoint() {
+    const checkpoint = this.progress.data.checkpoint;
+    const dock = SKY_DOCKS.find(cfg => cfg.id === checkpoint?.dockId) || SKY_DOCKS[0];
+    this.player.disengageAutopilotAndHover();
+    this.player.velocity.set(0, 0, 0);
+    this.player.body.position.set(dock.x, dock.y + 10, dock.z + 14);
+    this.player.prevPosition.copy(this.player.body.position);
+    this.player.hull = checkpoint?.hull ?? this.player.hullMax;
+    this.dismissedDockId = dock.id;
+  }
+
+  saveCheckpoint() {
+    const dockId = this.activeDock.id;
+    this.progress.commit({ checkpoint: { dockId, hull: this.player.hull } });
+    this.capsuleSummaryOpen = true;
+    this.renderDockMenuText();
+    this.playChime();
+  }
+
+  buyRadar() {
+    if (this.activeDock.id !== LONG_RANGE_RADAR.dockId) return;
+
+    let message;
+    if (!this.progress.data.commerceUnlocked) {
+      message = 'CLOUDLINE SUPPLY ABRE APÓS A PRIMEIRA ENTREGA';
+    } else if (this.progress.hasEquipment(LONG_RANGE_RADAR.id)) {
+      message = 'RADAR DE LONGO ALCANCE JÁ INSTALADO';
+    } else if (!this.progress.buy(LONG_RANGE_RADAR)) {
+      message = `CRÉDITOS INSUFICIENTES (${LONG_RANGE_RADAR.price}₵)`;
+    } else {
+      message = `RADAR DE LONGO ALCANCE INSTALADO (−${LONG_RANGE_RADAR.price}₵)`;
+      this.courier.updateCreditsHud();
+      this.renderDockMenuText();
+      this.playChime();
+    }
+    this.mapSystem.showToast(`>> ${message} <<`);
   }
 
   closeDockMenu() {
@@ -251,8 +312,8 @@ class CityReactivity {
     const cost = (!needsRepair || credits < cfg.repairPrice) ? 0 : cfg.repairPrice;
 
     if (cost > 0 && this.courier) {
-      this.courier.credits -= cost;
-      this.courier.updateHud();
+      this.progress.commit({}, -cost);
+      this.courier.updateCreditsHud();
     }
 
     this.player.repairHull(100);
@@ -284,8 +345,8 @@ class CityReactivity {
     }
 
     if (this.courier) {
-      this.courier.credits -= cfg.foodPrice;
-      this.courier.updateHud();
+      this.progress.commit({}, -cfg.foodPrice);
+      this.courier.updateCreditsHud();
     }
 
     this.player.refillTurbo();
@@ -305,23 +366,6 @@ class CityReactivity {
      2. HIDDEN SIGNALS / BLACK BOXES (LORE + PROXIMITY RADAR)
      ========================================================= */
 
-  loadCollectedBlackBoxes() {
-    try {
-      const raw = window.localStorage.getItem(BLACKBOX_STORAGE_KEY);
-      if (!raw) return new Set();
-      const arr = JSON.parse(raw);
-      return new Set(Array.isArray(arr) ? arr : []);
-    } catch (e) {
-      return new Set();
-    }
-  }
-
-  saveCollectedBlackBoxes() {
-    try {
-      window.localStorage.setItem(BLACKBOX_STORAGE_KEY, JSON.stringify(Array.from(this.collectedIds)));
-    } catch (e) {}
-  }
-
   initHiddenSignals() {
     const coreGeo = new OctahedronGeometry(2.6, 0);
     const ringGeo = new TorusGeometry(6.5, 0.22, 8, 28);
@@ -329,7 +373,7 @@ class CityReactivity {
 
     for (let i = 0; i < HIDDEN_SIGNALS.length; i++) {
       const cfg = HIDDEN_SIGNALS[i];
-      const collected = this.collectedIds.has(cfg.id);
+      const collected = this.progress.data.collectedIds.includes(cfg.id);
 
       const group = new Group();
       group.position.set(cfg.x, cfg.y, cfg.z);
@@ -394,9 +438,10 @@ class CityReactivity {
       }
     }
 
-    // Proximity Sonar Radar (active within 360m of any uncollected Black Box)
-    if (nearestSig && nearestDist <= 360) {
-      const strength = Math.max(5, Math.min(100, Math.round((1 - nearestDist / 360) * 100)));
+    const range = this.progress.hasEquipment(LONG_RANGE_RADAR.id)
+      ? LONG_RANGE_RADAR.signalRange : BASE_SIGNAL_RANGE;
+    if (nearestSig && nearestDist <= range) {
+      const strength = Math.max(5, Math.min(100, Math.round((1 - nearestDist / range) * 100)));
       if (this.radarEl) this.radarEl.style.display = 'flex';
       if (this.radarValEl) this.radarValEl.textContent = `${strength}% (${Math.round(nearestDist)}M)`;
       if (this.radarBarEl) this.radarBarEl.style.width = `${strength}%`;
@@ -414,18 +459,12 @@ class CityReactivity {
   }
 
   collectBlackBox(sig) {
+    if (!this.progress.collectSignal(sig.cfg.id, sig.cfg.reward)) return;
     sig.collected = true;
     sig.group.visible = false;
-    this.collectedIds.add(sig.cfg.id);
-    this.saveCollectedBlackBoxes();
-
-    if (this.courier) {
-      this.courier.credits += sig.cfg.reward;
-      this.courier.updateHud();
-    }
-
+    this.courier.updateCreditsHud();
     this.playChime();
-    const totalFound = this.collectedIds.size;
+    const totalFound = this.progress.data.collectedIds.length;
     if (this.mapSystem) {
       this.mapSystem.showToast(`>> ${sig.cfg.code}: ${sig.cfg.title} (${totalFound}/${HIDDEN_SIGNALS.length}) +${sig.cfg.reward}₵ <<`);
     }

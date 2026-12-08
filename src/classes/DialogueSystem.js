@@ -453,10 +453,12 @@ class DialogueSystem {
     if (controller) {
       if (this.waitingForChoice) {
         if (controller.key_pressed_1) {
+          controller.key_pressed_1 = false;
           this.selectChoice(0);
           return;
         }
         if (controller.key_pressed_2) {
+          controller.key_pressed_2 = false;
           this.selectChoice(1);
           return;
         }

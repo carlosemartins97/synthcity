@@ -1192,6 +1192,17 @@ input[type=number] {
   background: rgba(0, 255, 247, 0.10);
   border: 1px solid rgba(0, 255, 247, 0.35);
 }
+.skydock-opt[hidden] {
+  display: none;
+}
+.skydock-summary {
+  color: #9ce4df;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  border-top: 1px solid rgba(0, 255, 247, 0.32);
+  margin-top: 12px;
+  padding-top: 8px;
+}
 .skydock-opt span:nth-child(2) {
   flex: 1;
 }

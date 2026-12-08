@@ -1,3 +1,4 @@
+import { BASE_CARGO_RANGE, LONG_RANGE_RADAR } from '../data/commerce.js';
 import {
   Group,
   Mesh,
@@ -1007,6 +1008,11 @@ class MapSystem {
     return dist;
   }
 
+  cargoRadarRange() {
+    const radarOwned = window.game?.progress?.hasEquipment(LONG_RANGE_RADAR.id);
+    return radarOwned ? LONG_RANGE_RADAR.cargoRange : BASE_CARGO_RANGE;
+  }
+
   update(playerPos, playerDir, delta) {
     this.playerX = playerPos.x;
     this.playerY = playerPos.y;
@@ -1207,7 +1213,7 @@ class MapSystem {
         ctx.lineWidth = 1.2;
         ctx.strokeRect(-3.5, -3.5, 7, 7);
         ctx.restore();
-      } else {
+      } else if (Math.hypot(sdx, sdz) <= this.cargoRadarRange()) {
         const cosD = Math.cos(this.playerDir);
         const sinD = Math.sin(this.playerDir);
         const rx = ssx * cosD - ssy * sinD;

@@ -43,6 +43,8 @@ class PlayerController {
 		this.key_pressed_1 = false;
 		this.key_pressed_2 = false;
 		this.key_pressed_3 = false;
+		this.key_pressed_4 = false;
+		this.key_pressed_5 = false;
 
 		this.mb_right = false;
 		this.mb_middle = false;
@@ -83,6 +85,8 @@ class PlayerController {
 		this.key_pressed_1 = false;
 		this.key_pressed_2 = false;
 		this.key_pressed_3 = false;
+		this.key_pressed_4 = false;
+		this.key_pressed_5 = false;
 		this.mb_left_released = false;
 	}
 
@@ -132,7 +136,13 @@ class PlayerController {
 				case 'Digit3': //3
 		      this.key_pressed_3 = true;
 		      break;
-		    case 'KeyD': //d
+		case 'Digit4':
+          if (!event.repeat) this.key_pressed_4 = true;
+          break;
+        case 'Digit5':
+          if (!event.repeat) this.key_pressed_5 = true;
+          break;
+        case 'KeyD': //d
 		      this.key_right = true;
 		      break;
 		    case 'KeyS': //s

@@ -21,7 +21,8 @@ Guia completo de controles, mecânicas de voo, câmera, turbo, colisões, clima/
 | `N` | Alterna a rota ativa do GPS e Autopilot entre **Missão** e **Pin personalizado** |
 | `J` | Inicia o **Modo Entrega — Episódio 01 (Turno da Meia-Noite)** |
 | `F` | Avança / completa a fala atual no rádio (comms) |
-| `1` / `2` / `3` | Seleciona resposta em diálogos (`1`/`2`) ou opções ao estacionar num **Sky-Dock** (`1`/`2`/`3`) |
+| `1` / `2` / `3` | Seleciona resposta em diálogos (`1`/`2`) ou reparo, comida e saída no **Sky-Dock** |
+| `4` / `5` | Registra retorno na **Cápsula** / compra o Radar na **Cloudline Supply** quando disponível |
 | `B` | Alterna estação de rádio (**ALL MIX → NIGHT DRIVE → CHILL WAVE**) |
 | `[` / `]` | Música anterior / próxima faixa no rádio |
 | `P` | Pausar / retomar música |
@@ -138,3 +139,10 @@ Inspirado em **Cloudpunk**, o modo de entregas traz narrativa pelo rádio com le
   - Ao chegar a menos de `360m`, surge o **Radar de Proximidade** no topo da tela acompanhado de sonar sonoro; coletar rende **`+150₵`**, salva no `localStorage` e reproduz a memória dublada pela `NORA-7`.
 - **NORA-7 Contextual & `SYNTH FM 104.9`:**
   - `NORA-7` reage ao entrar em novos distritos, tempestades elétricas, aproximação de dirigíveis e estado crítico do casco; a locutora da `SYNTH FM 104.9` entra entre músicas com boletins ao vivo sobre clima, trânsito e entregas.
+
+
+## 8. Cápsula, Carteira e Cloudline Supply
+
+- **Cápsula (`4`):** paire sobre qualquer Sky-Dock aberto para registrar o ponto de retorno e o casco. O painel mostra saldo, ganhos, gastos e Caixas-Pretas encontradas no turno. Ao reabrir o jogo no mesmo navegador, o spinner volta a essa doca com a etapa atual do contrato. Antes de escolher uma Cápsula, o retorno é no Sky-Dock Central.
+- **Carteira local:** entregas, S.O.S. e Caixas-Pretas depositam créditos no mesmo saldo. Compras e etapas do episódio são gravadas automaticamente. Recomeçar o episódio com `J` reinicia o resumo do turno e mantém saldo, coleção e equipamento.
+- **Cloudline Supply (`5`):** fica no Sky-Dock Central e abre depois da primeira entrega. O Radar custa **250₵** e é equipado na hora. O sonar de Caixas-Pretas passa de **360 m para 600 m**. O alcance do indicador de S.O.S. no minimapa passa de **1.200 m para 2.400 m**. O mapa geral continua mostrando o S.O.S. ativo.
