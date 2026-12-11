@@ -6,8 +6,8 @@ import { DuelPursuit } from './DuelPursuit.js';
 
 const ARENA_LABEL = 'DUELO EXPERIMENTAL · VIOLET';
 const ARENA_COLOR = 0xffaf67;
-const AIM_ALIGNMENT = 0.922;
-const AIM_SWITCH_MARGIN = 0.025;
+const COCKPIT_ALIGNMENT = Math.cos(6 * Math.PI / 180);
+const CHASE_ALIGNMENT = 0.922;
 const ENEMY_RANGE = 105;
 const ENEMY_HULL = 100;
 const DRONE_COUNT = 2;
@@ -94,6 +94,7 @@ export class SpinnerDuel {
     this.hostiles = [];
     this.panel = document.getElementById('duelPanel');
     this.status = document.getElementById('duelStatus');
+    this.hint = document.getElementById('duelHint');
     this.target = document.getElementById('duelTarget');
     this.aim = document.getElementById('duelAim');
     this.weapon = document.getElementById('duelWeapon');
@@ -108,6 +109,7 @@ export class SpinnerDuel {
     this.audio = new DuelAudio(game);
 
     this.forward = new Vector3();
+    this.shotDirection = new Vector3();
     this.direction = new Vector3();
     this.origin = new Vector3();
     this.destination = new Vector3();
@@ -233,16 +235,23 @@ export class SpinnerDuel {
   shoot(target) {
     this.cooldown = this.tuning.recharge;
     this.audio.play('pulse');
-    this.origin.copy(this.player.body.position).addScaledVector(this.forward, 3.6);
+    this.origin.copy(this.player.body.position);
+    if (!this.firstPerson) this.origin.addScaledVector(this.forward, 3.6);
     const hit = target && this.pursuit.hasLine(this.origin, target.position);
     if (hit) {
-      this.direction.subVectors(target.position, this.origin);
-      const distance = this.direction.length();
+      this.shotDirection.subVectors(target.position, this.origin);
+      const distance = this.shotDirection.length();
+      this.shotDirection.normalize();
       this.destination.copy(target.position);
-      if (distance > 2) this.destination.addScaledVector(this.direction, -1.8 / distance);
+      if (distance > 2) this.destination.addScaledVector(this.shotDirection, -1.8);
     } else {
-      const wall = this.game.collider.raycastFirst(this.origin, this.forward, this.tuning.range);
-      this.destination.copy(this.origin).addScaledVector(this.forward, wall?.distance ?? this.tuning.range);
+      this.shotDirection.copy(this.forward);
+      const wall = this.game.collider.raycastFirst(this.origin, this.shotDirection, this.tuning.range);
+      this.destination.copy(this.origin).addScaledVector(this.shotDirection, wall?.distance ?? this.tuning.range);
+    }
+    if (this.firstPerson) {
+      const muzzleOffset = Math.min(3.6, this.origin.distanceTo(this.destination) * 0.5);
+      this.origin.addScaledVector(this.shotDirection, muzzleOffset);
     }
     this.flash(this.playerBeam, this.origin, this.destination, 0.15);
     if (hit) {
@@ -251,7 +260,8 @@ export class SpinnerDuel {
       const destroyed = target.hull === 0;
       const impactPosition = destroyed ? target.body.position : this.destination;
       const light = this.game.settings.renderScaling <= 0.75;
-      target.effects.burst(impactPosition, target.velocity, this.forward, destroyed, light);
+      const impactDirection = this.firstPerson ? this.shotDirection : this.forward;
+      target.effects.burst(impactPosition, target.velocity, impactDirection, destroyed, light);
       this.audio.play(destroyed ? 'explosion' : 'impact', target.distance);
       this.hitCueTime = 0.22;
       if (destroyed) {
@@ -333,7 +343,6 @@ export class SpinnerDuel {
     }
     this.hostiles.length = 0;
     this.panel.hidden = true;
-    this.reticle.hidden = true;
     if (result !== 'disabled') {
       this.playerBeam.remaining = 0;
       this.playerBeam.mesh.visible = false;
@@ -362,10 +371,21 @@ export class SpinnerDuel {
     }
 
     const visible = this.active && controller.enabled;
+    this.firstPerson = this.player.cameraMode === 'first';
+    this.freeLook = this.firstPerson && this.player.freeLook;
+    if (this.firstPerson) {
+      this.player.getNoseDirection(this.forward);
+    } else {
+      this.forward.set(Math.sin(this.player.car_dir), 0, Math.cos(this.player.car_dir));
+    }
     this.panel.hidden = !visible;
     if (!visible) {
       for (const drone of this.hostiles) drone.marker.hidden = true;
-      this.reticle.hidden = true;
+      if (controller.enabled && this.firstPerson && !this.game.cityReactivity.isMenuOpen()) {
+        this.renderReticle(false, false, true);
+      } else {
+        this.reticle.hidden = true;
+      }
       return;
     }
 
@@ -382,19 +402,20 @@ export class SpinnerDuel {
     this.nearest = null;
     const previousTarget = this.lockedTarget;
     this.lockedTarget = null;
-    let bestAlignment = AIM_ALIGNMENT;
     const range = this.tuning.range;
-    this.forward.set(Math.sin(this.player.car_dir), 0, Math.cos(this.player.car_dir));
+    const minimumAlignment = this.firstPerson ? COCKPIT_ALIGNMENT : CHASE_ALIGNMENT;
+    const switchMargin = this.firstPerson ? 0.001 : 0.025;
+    let bestAlignment = minimumAlignment;
     for (const drone of this.hostiles) {
       this.pursuit.update(drone, player, this.hostiles, dt, range + 12, ESCAPE_KEEP_RANGE);
       drone.relative.subVectors(drone.position, player);
       drone.distance = drone.relative.length();
       if (!this.nearest || drone.distance < this.nearest.distance) this.nearest = drone;
       if (!drone.inCover || drone.distance < escapeRange) this.escaping = false;
-      if (drone.lineOfSight && drone.distance > 0 && drone.distance <= range) {
+      if (!this.freeLook && drone.lineOfSight && drone.distance > 0 && drone.distance <= range) {
         const alignment = this.forward.dot(drone.relative) / drone.distance;
-        const score = alignment + (drone === previousTarget ? AIM_SWITCH_MARGIN : 0);
-        if (alignment >= AIM_ALIGNMENT && score >= bestAlignment) {
+        const score = alignment + (drone === previousTarget ? switchMargin : 0);
+        if (alignment >= minimumAlignment && score >= bestAlignment) {
           bestAlignment = score;
           this.lockedTarget = drone;
         }
@@ -405,7 +426,7 @@ export class SpinnerDuel {
     this.escapeProgress = Math.max(0, this.escapeProgress + escapeDelta);
     if (this.escapeProgress >= ESCAPE_TIME) return this.finish('escaped');
 
-    if (controller.mb_left_pressed && this.cooldown === 0) this.shoot(this.lockedTarget);
+    if (!this.freeLook && controller.mb_left_pressed && this.cooldown === 0) this.shoot(this.lockedTarget);
     if (this.hostiles.length === 0) return this.finish('disabled');
     if (this.lockedTarget?.hull === 0) this.lockedTarget = null;
     if (this.nearest.hull === 0) this.nearest = this.hostiles[0];
@@ -423,15 +444,16 @@ export class SpinnerDuel {
 
     const threat = this.windup > 0;
     this.panel.classList.toggle('duel-threat', threat);
-    const ready = this.cooldown === 0;
+    const ready = !this.freeLook && this.cooldown === 0;
     this.aim.classList.toggle('duel-locked', aimed);
     this.weapon.classList.toggle('duel-ready', ready);
     this.panel.classList.toggle('duel-damage', this.damageCueTime > 0);
     this.chargeBar.style.transform = `scaleX(${1 - this.cooldown / this.tuning.recharge})`;
-    const aimLabel = aimed ? 'ALVO EM MIRA' : distance > this.tuning.range ? 'FORA DO ALCANCE'
-      : !focus.lineOfSight ? 'ALVO ENCOBERTO' : 'ALINHE A PROA';
+    const aimLabel = this.freeLook ? 'OLHAR LIVRE' : aimed ? 'ALVO EM MIRA'
+      : distance > this.tuning.range ? 'FORA DO ALCANCE' : !focus.lineOfSight ? 'ALVO ENCOBERTO' : 'ALINHE A PROA';
     setText(this.aim, aimLabel);
-    setText(this.weaponState, ready ? (aimed ? 'ATIRAR' : 'PULSO PRONTO') : 'RECARREGANDO');
+    setText(this.weaponState, this.freeLook ? 'EM ESPERA' : ready ? (aimed ? 'ATIRAR' : 'PULSO PRONTO') : 'RECARREGANDO');
+    setText(this.hint, this.firstPerson ? '[SEGURE ALT] OLHAR LIVRE · [H] ENCERRAR' : '[H] ENCERRAR');
     setText(this.target, `${this.hostiles.length}/${DRONE_COUNT} DRONES · #${focus.id} · ${Math.round(distance)} M · ${direction}`);
     this.attackMeter.hidden = !threat;
     if (threat) {
@@ -458,11 +480,7 @@ export class SpinnerDuel {
     }
 
     const camera = this.player.camera;
-    camera.updateMatrixWorld();
-    this.reticlePosition.copy(this.player.body.position).addScaledVector(this.forward, 100);
-    this.placeHudMarker(this.reticle, this.reticlePosition, camera);
-    this.reticle.classList.toggle('duel-locked', aimed);
-    this.reticle.classList.toggle('duel-hit-confirmed', this.hitCueTime > 0);
+    this.renderReticle(aimed, this.hitCueTime > 0, false);
     for (const drone of this.hostiles) {
       if (!drone.lineOfSight) {
         drone.marker.hidden = true;
@@ -480,6 +498,20 @@ export class SpinnerDuel {
         drone.hitLabel.style.transform = `translateY(${-18 * (1 - remaining)}px)`;
       }
     }
+  }
+
+  renderReticle(locked, hit, cruise) {
+    const camera = this.player.camera;
+    camera.updateMatrixWorld();
+    if (this.freeLook) {
+      this.reticle.hidden = true;
+      return;
+    }
+    this.reticlePosition.copy(this.player.body.position).addScaledVector(this.forward, 100);
+    this.placeHudMarker(this.reticle, this.reticlePosition, camera);
+    this.reticle.classList.toggle('duel-locked', locked);
+    this.reticle.classList.toggle('duel-hit-confirmed', hit);
+    this.reticle.classList.toggle('cruise-reticle', cruise);
   }
 
   placeHudMarker(element, position, camera) {

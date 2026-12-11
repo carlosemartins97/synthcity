@@ -18,6 +18,7 @@ class PlayerController {
 		this.key_shift = false;
 		this.key_space = false;
 		this.key_ctrl = false;
+		this.key_free_look = false;
 
     this.key_plus = false;
     this.key_minus = false;
@@ -108,6 +109,7 @@ class PlayerController {
 		this.key_shift = false;
 		this.key_space = false;
 		this.key_ctrl = false;
+		this.key_free_look = false;
 		this.key_plus = false;
 		this.key_minus = false;
 		this.key_f = false;
@@ -178,6 +180,10 @@ class PlayerController {
 				case 'ControlRight':
 					event.preventDefault();
 					this.key_ctrl = true;
+					break;
+				case 'AltLeft':
+					event.preventDefault();
+					this.key_free_look = true;
 					break;
         case 'Equal': //plus
 		      this.key_plus = true;
@@ -270,6 +276,10 @@ class PlayerController {
 				case 'ControlLeft': //ctrl
 				case 'ControlRight':
 					this.key_ctrl = false;
+					break;
+				case 'AltLeft':
+					event.preventDefault();
+					this.key_free_look = false;
 					break;
 				case 'Space': //space
 					this.key_space = false;

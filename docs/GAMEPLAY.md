@@ -15,7 +15,8 @@ Guia completo de controles, mecânicas de voo, câmera, turbo, colisões, clima/
 | `Space` / `Ctrl` | Sobe / desce altitude (`15m` a `800m`, ou teto `85m` em entregas) |
 | `Shift` (segurar) | **Turbo (Nitro)** com recarga, FOV dinâmico, rastro neon e som intenso |
 | `L` | Liga / desliga o **Farol** volumétrico do spinner |
-| `Mouse` | 1ª Pessoa: olhar livre pela cabine · 3ª Pessoa: orbitar ao redor do spinner |
+| `Mouse` | Na 1ª pessoa, aponta a proa e define a inclinação do voo sob impulso. Na 3ª pessoa, orbita o spinner. |
+| `Alt esquerdo` (segurar) | Libera o olhar na 1ª pessoa. Solte para voltar à frente do spinner. |
 | `Scroll` | Zoom (ajuste de FOV base) |
 | `M` | Abre / fecha o **Mapa Geral Tático** (zoom, pan, marcar/mover Pin único) |
 | `N` | Alterna a rota ativa do GPS e Autopilot entre **Missão**, **Contrato extra** e **Pin personalizado**, quando disponíveis |
@@ -41,6 +42,7 @@ Guia completo de controles, mecânicas de voo, câmera, turbo, colisões, clima/
   - **Parada automática na chegada:** assim que alcança qualquer objetivo (coleta, entrega ou pin), o autopilot desliga automaticamente, freia até pairar parado e entrega o controle no **Modo Manual**.
   - Quando há **Missão ativa + 1 Pin personalizado**, aperte **`N`** (voando ou no mapa `M`) ou clique no marcador no mapa para escolher qual rota o GPS e o Autopilot devem seguir!
   - Sem missão nem pin, voa em modo cruzeiro livre pela cidade.
+  - Na primeira pessoa, mover o mouse para apontar a proa assume o controle manual. Segure **Alt esquerdo** para olhar ao redor enquanto o Autopilot continua no controle.
 - **Manual (OFF):** controle total em 3D. Ao soltar `W`, `S`, `Space` e `Ctrl`, o carro aplica desaceleração suave (*hover drag*) e **permanece parado pairando no ar**.
 - A velocidade de cruzeiro manual segue o padrão calibrado para as avenidas da cidade (use **`Shift`** para ativar o Turbo).
 
@@ -53,8 +55,8 @@ Guia completo de controles, mecânicas de voo, câmera, turbo, colisões, clima/
 - Ao soltar `Shift`, a barra recarrega automaticamente. Se esvaziar totalmente (`0%`), entra em breve *cooldown* (barra vermelha) até atingir `20%`.
 
 ### Câmera 1ª Pessoa e 3ª Pessoa (`V` / `C`)
-- **1ª Pessoa:** gire a visão em 360° com o mouse, inclusive para olhar atrás durante o voo manual ou no piloto automático. A direção do spinner continua no teclado.
-- **3ª Pessoa:** a câmera começa atrás do spinner e gira ao redor dele com o mouse. Mova o mouse para um lado até a câmera passar à frente do veículo e mostrar o que vem por trás, inclusive durante o turbo.
+- **1ª Pessoa:** a câmera e a cruz acompanham a proa. Com **Alt esquerdo** pressionado, mova o mouse para olhar pela cabine, inclusive para trás.
+- **3ª Pessoa:** mova o mouse para orbitar o spinner, inclusive para olhar por trás durante o turbo. Use **A/D** para virar e **Espaço/Ctrl** para subir ou descer.
 
 ### Colisão, Integridade do Casco (Hull) & Faróis (`L`)
 - **Sem Game Over / Sem Reset:** ao encostar em prédios, o `Collider` (BVH) aplica ricochete suave (*bounce*), tremor de impacto, **faíscas 3D** e reduz a barra de **`CASCO`** no HUD.
@@ -172,7 +174,7 @@ Inspirado em **Cloudpunk**, o modo de entregas traz narrativa pelo rádio com le
 
 ### Cabines em primeira pessoa
 
-Os cinco modelos acima do Courier têm cabines próprias. Use `V` ou `C` para alternar a câmera. O painel dentro do carro mostra velocidade, altitude, casco, turbo e modo de voo. Mova o mouse para olhar pelas laterais da cabine e para trás. O Courier mantém a cabine original.
+Os cinco modelos acima do Courier têm cabines próprias. Use `V` ou `C` para alternar a câmera. O painel dentro do carro mostra velocidade, altitude, casco, turbo e modo de voo. Segure **Alt esquerdo** e mova o mouse para olhar pelas laterais da cabine e para trás. O Courier mantém a cabine original.
 
 
 | Spinner | Cabine | Carroceria |
@@ -189,7 +191,7 @@ Os cinco modelos acima do Courier têm cabines próprias. Use `V` ou `C` para al
 
 1. Entre no modo Drive e pressione **H** para marcar a zona de teste no GPS. O atalho usa o pin personalizado do mapa.
 2. Siga o GPS até o cruzamento em Violet, a sudeste do Violet Garage. Entre no raio de 105 m do pin, voe entre 30 e 85 m de altitude e pressione **H** novamente. O teste exige casco acima de 15% e começa em voo manual, com o spinner equipado. Dois drones numerados entram no duelo e atacam em sequência.
-3. Use **A/D** para apontar a proa e o **clique esquerdo** para disparar o pulso. A cruz mostra a direção da proa, mesmo quando a câmera está em órbita. O quadro do drone mais alinhado à proa fica ciano com **EM MIRA** quando você pode acertá-lo. O painel mostra separadamente **PULSO PRONTO**, **RECARREGANDO** ou **CLIQUE ESQ. ATIRAR** quando a mira e o pulso estão prontos. Cada drone tem quatro segmentos de casco abaixo do marcador. Cada acerto apaga um segmento. Desative os dois para vencer. Use **V/C** para alternar entre as duas câmeras.
+3. Use **V/C** para alternar entre as duas câmeras e dispare com o **clique esquerdo**. Em primeira pessoa, a cruz acompanha a proa também fora do duelo. Mire com o mouse e segure **Alt esquerdo** para olhar ao redor com o disparo em espera. Em terceira pessoa, use **A/D** para apontar a proa enquanto o mouse orbita o spinner. A cruz indica a proa durante o duelo. O quadro ciano **EM MIRA** indica o alvo adquirido. Cada drone tem quatro segmentos de casco. Desative os dois para vencer.
 4. Quando aparecer **ATAQUE EM**, o painel mostra o drone, a direção relativa à proa e a barra até o disparo. Mude de direção ou altitude, use o turbo ou passe atrás de um prédio. Ao perderem contato, os drones seguem até a última posição em que viram o spinner e depois vasculham saídas diferentes. **DRONES EM BUSCA** indica que nenhum deles está rastreando você. Eles podem recuperar contato ao virarem um quarteirão ou se você reaparecer em uma avenida.
 5. Para despistar os drones, use os prédios como cobertura e abra 200 m de todos os que ainda estiverem ativos. A barra enche em quatro segundos enquanto você estiver encoberto e a pelo menos 160 m de cada um. Se a cobertura sumir ou algum drone chegar perto demais, a barra perde progresso. Use o minimapa para escolher a próxima curva.
 6. **H** encerra o duelo imediatamente. Se o casco chegar a zero, o spinner volta à última Cápsula, ou ao Central se ainda não houver checkpoint. O duelo não concede créditos e não pode começar com um contrato ativo.

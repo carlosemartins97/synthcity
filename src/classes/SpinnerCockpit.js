@@ -179,7 +179,7 @@ export class SpinnerCockpit {
 
   update(player, elapsed) {
     this.root.position.copy(player.body.position);
-    this.root.rotation.y = player.car_dir;
+    this.root.rotation.set(-player.car_pitch, player.car_dir, 0, 'YXZ');
     this.elapsed += elapsed;
     if (this.elapsed < 0.125 && this.lastReadout) return;
     this.elapsed = 0;

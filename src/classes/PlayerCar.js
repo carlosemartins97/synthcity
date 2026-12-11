@@ -27,6 +27,11 @@ import {
 import { CITY_HALF_SIZE } from '../data/districts.js';
 
 const up = new Vector3(0, 1, 0);
+const forward = new Vector3(0, 0, 1);
+const left = new Vector3(-1, 0, 0);
+const MIN_FLIGHT_PITCH = -0.42;
+const MAX_FLIGHT_PITCH = 0.52;
+const CHASE_PITCH = 0.16;
 
 class PlayerCar {
 
@@ -84,8 +89,10 @@ class PlayerCar {
     this.cockpit = new SpinnerCockpit();
     this.cockpitOffset = new Vector3();
     this.lookYaw = 0;
+    this.freeLook = false;
+    this.lookPitch = 0;
     this.orbitYaw = 0;
-    this.orbitPitch = 0.16;
+    this.orbitPitch = CHASE_PITCH;
     this.orbitViewYaw = 0;
     this.orbitViewPitch = this.orbitPitch;
     this.orbitDistance = 11.5;
@@ -322,16 +329,16 @@ class PlayerCar {
       if (this.cameraMode === 'first') {
         this.cameraMode = 'third';
         this.orbitYaw = 0;
-        this.orbitPitch = 0.16;
+        this.orbitPitch = CHASE_PITCH;
         this.orbitViewYaw = this.orbitYaw;
         this.orbitViewPitch = this.orbitPitch;
         this.orbitDistance = 11.5;
       } else {
         this.cameraMode = 'first';
         this.lookYaw = 0;
-        this.camera.position.copy(this.body.position);
-        this.camera_target.rotation.set(0, this.car_dir + Math.PI, 0);
-        this.camera.rotation.set(0, this.car_dir + Math.PI, 0);
+        this.lookPitch = 0;
+        this.car_pitch_to = this.clamp(this.car_pitch, MIN_FLIGHT_PITCH, MAX_FLIGHT_PITCH);
+        this.car_pitch_v = 0;
       }
     }
 
@@ -425,10 +432,22 @@ class PlayerCar {
       this.autopilot = !this.autopilot;
     }
 
+    const firstPerson = this.cameraMode === 'first';
+    const wasFreeLook = this.freeLook;
+    this.freeLook = firstPerson && this.controller.key_free_look;
+    const releasedFreeLook = firstPerson && wasFreeLook && !this.freeLook;
+    const movementX = releasedFreeLook ? 0 : this.clamp(this.controller.mouse_move_x, -this.max_look_speed, this.max_look_speed);
+    const movementY = releasedFreeLook ? 0 : this.clamp(this.controller.mouse_move_y, -this.max_look_speed, this.max_look_speed);
+    if (firstPerson && this.autopilot && !this.freeLook && !this.controller.key_pressed_x &&
+        Math.hypot(movementX, movementY) > 2) {
+      this.disengageAutopilotAndHover();
+    }
+
     /*--- UPDATE CAR STEERING & ORIENTATION ---*/
 
     let autopilotGpsTurnSlowdown = 1.0;
     let autopilotHasGpsTarget = false;
+    let mouseTurn = 0;
 
     if (this.autopilot) {
       if (this.reverseSteering) {
@@ -519,16 +538,23 @@ class PlayerCar {
       this.car_dir_v = this.clamp(this.car_dir_v, -this.manual_turn_max_v, this.manual_turn_max_v);
       if (Math.abs(this.car_dir_v) < 0.00005) this.car_dir_v = 0;
 
-      // pitch feedback for ascent/descent
-      if (this.controller.key_space) this.car_pitch_to = 0.12;
-      else if (this.controller.key_ctrl) this.car_pitch_to = -0.12;
-      else this.car_pitch_to = 0;
+      if (firstPerson) {
+        if (!this.freeLook) {
+          mouseTurn = -movementX * this.mouse_sensitivity;
+          this.car_pitch_to = this.clamp(this.car_pitch_to - movementY * this.mouse_sensitivity,
+            MIN_FLIGHT_PITCH, MAX_FLIGHT_PITCH);
+        }
+        this.car_pitch += (this.car_pitch_to - this.car_pitch) * (1 - Math.exp(-18 * elapsed));
+      } else {
+        if (this.controller.key_space) this.car_pitch_to = 0.12;
+        else if (this.controller.key_ctrl) this.car_pitch_to = -0.12;
+        else this.car_pitch_to = 0;
 
-      this.car_pitch_v += this.angle_dist(this.car_pitch, this.car_pitch_to) * 0.012;
-      this.car_pitch_v *= 0.88;
-
-      this.car_dir += this.car_dir_v;
-      this.car_pitch += this.car_pitch_v;
+        this.car_pitch_v += this.angle_dist(this.car_pitch, this.car_pitch_to) * 0.012;
+        this.car_pitch_v *= 0.88;
+        this.car_pitch += this.car_pitch_v;
+      }
+      this.car_dir += this.car_dir_v + mouseTurn;
 
     }
 
@@ -609,9 +635,10 @@ class PlayerCar {
       // lock horizontal speed to activeMaxSpeed (or reverse cap)
       const horizSpeed = Math.hypot(this.velocity.x, this.velocity.z);
       const forwardDot = this.velocity.x * forwardX + this.velocity.z * forwardZ;
-      const maxHoriz = (this.controller.key_down && forwardDot < 0 && !this.turboActive)
+      const maxSpeed = (this.controller.key_down && forwardDot < 0 && !this.turboActive)
         ? Math.min(activeMaxSpeed * 0.5, 1.0)
         : activeMaxSpeed;
+      const maxHoriz = firstPerson ? maxSpeed * Math.cos(this.car_pitch) : maxSpeed;
 
       if (horizSpeed > maxHoriz && horizSpeed > 0) {
         const scale = maxHoriz / horizSpeed;
@@ -619,16 +646,20 @@ class PlayerCar {
         this.velocity.z *= scale;
       }
 
-      // vertical thrust (Space up / Ctrl down)
-      if (this.controller.key_space) {
-        this.velocity.y += this.manual_vertical_accel;
-      } else if (this.controller.key_ctrl) {
-        this.velocity.y -= this.manual_vertical_accel;
+      const keyboardLift = this.controller.key_space || this.controller.key_ctrl;
+      if (keyboardLift) {
+        this.velocity.y += this.controller.key_space ? this.manual_vertical_accel : -this.manual_vertical_accel;
+      } else if (firstPerson && (this.controller.key_up || this.controller.key_down || this.turboActive)) {
+        const alongHeading = this.velocity.x * forwardX + this.velocity.z * forwardZ;
+        const climb = alongHeading * Math.tan(this.car_pitch);
+        this.velocity.y += (climb - this.velocity.y) * 0.18;
       } else {
         this.velocity.y *= this.manual_drag;
         if (Math.abs(this.velocity.y) < 0.002) this.velocity.y = 0;
       }
-      this.velocity.y = this.clamp(this.velocity.y, -this.manual_vertical_max_speed, this.manual_vertical_max_speed);
+      if (!firstPerson || keyboardLift) {
+        this.velocity.y = this.clamp(this.velocity.y, -this.manual_vertical_max_speed, this.manual_vertical_max_speed);
+      }
     }
 
     // apply movement
@@ -695,19 +726,18 @@ class PlayerCar {
     /*--- UPDATE CAR MESH, SHAKE & THRUSTER TRAILS ---*/
 
     this.car.rotation.set(0, this.car_dir, 0);
-    const forward = new Vector3(0, 0, 1);
-    const left = new Vector3(-1, 0, 0);
-    // Reverse steering also flips the visual bank without changing the heading.
-    const bank = this.car_dir_v * (this.reverseSteering ? 20 : -20);
-    this.car.rotateOnAxis(forward, bank);
-    this.car.rotateOnAxis(left, this.car_pitch);
-
+    const keyboardBank = this.car_dir_v * (this.reverseSteering ? 20 : -20);
+    if (firstPerson) {
+      // Bank around the pitched nose so roll does not move the sightline.
+      this.car.rotateOnAxis(left, this.car_pitch);
+      this.car.rotateOnAxis(forward, this.clamp(keyboardBank - mouseTurn * 6, -0.8, 0.8));
+    } else {
+      this.car.rotateOnAxis(forward, keyboardBank);
+      this.car.rotateOnAxis(left, this.car_pitch);
+    }
     this.car.position.copy(this.body.position);
-
-    // subtle turbulence & bounce shake
-    if (!this.autopilot && this.velocity.length() > 0.2) {
-      let n = (this.noise_shake.noise(this.body.position.x * 0.01, this.body.position.z * 0.01) - 0.5);
-      this.car_pitch += n * 0.0012;
+    if (!firstPerson && !this.autopilot && this.velocity.length() > 0.2) {
+      this.car_pitch += (this.noise_shake.noise(this.body.position.x * 0.01, this.body.position.z * 0.01) - 0.5) * 0.0012;
     }
 
     const noise = (this.noise_shake.noise(this.body.position.x * 0.0005, this.body.position.z * 0.0005) - 0.5);
@@ -754,9 +784,6 @@ class PlayerCar {
 
     /*--- UPDATE CAMERA ---*/
 
-    let movementX = this.clamp(this.controller.mouse_move_x, -this.max_look_speed, this.max_look_speed);
-    let movementY = this.clamp(this.controller.mouse_move_y, -this.max_look_speed, this.max_look_speed);
-
     // zoom + dynamic turbo FOV
     let mouse_wheel_delta = this.controller.get_mouse_wheel();
     if (mouse_wheel_delta !== 0) {
@@ -770,21 +797,21 @@ class PlayerCar {
     this.camera.updateProjectionMatrix();
 
     if (this.cameraMode === 'first') {
-      // pitch
-      this.camera_target.rotation.x -= movementY * this.mouse_sensitivity;
-      this.camera_target.rotation.x = this.clamp(this.camera_target.rotation.x, -Math.PI / 2 + 0.1, Math.PI / 2 - 0.1);
-      // Keep the view relative to the spinner in manual flight and on autopilot.
-      // Mouse yaw wraps through the rear without a stop at the side windows.
-      const lookYaw = this.lookYaw - movementX * this.mouse_sensitivity;
-      this.lookYaw = Math.atan2(Math.sin(lookYaw), Math.cos(lookYaw));
-      this.camera_target.rotation.y = this.car_dir + Math.PI + this.lookYaw;
+      if (this.freeLook) {
+        const yaw = this.lookYaw - movementX * this.mouse_sensitivity;
+        this.lookYaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
+        const minimumPitch = insideNewCockpit ? MIN_FLIGHT_PITCH : -Math.PI / 2 + 0.1;
+        const maximumPitch = insideNewCockpit ? MAX_FLIGHT_PITCH : Math.PI / 2 - 0.1;
+        this.lookPitch = this.clamp(this.lookPitch - movementY * this.mouse_sensitivity,
+          minimumPitch - this.car_pitch, maximumPitch - this.car_pitch);
+      } else {
+        this.lookYaw = 0;
+        this.lookPitch = 0;
+      }
 
-      // position inside cockpit
       this.camera.position.copy(this.body.position);
       if (insideNewCockpit) {
-        const target = this.camera_target.rotation;
-        target.x = this.clamp(target.x, -0.42, 0.52);
-        this.cockpitOffset.copy(this.cockpit.eye).applyAxisAngle(up, this.car_dir);
+        this.cockpitOffset.copy(this.cockpit.eye).applyAxisAngle(left, this.car_pitch).applyAxisAngle(up, this.car_dir);
         this.camera.position.add(this.cockpitOffset);
       }
       if (this.bounceShake > 0) {
@@ -792,9 +819,12 @@ class PlayerCar {
         this.camera.position.y += (Math.random() - 0.5) * this.bounceShake * 0.4;
       }
 
-      // roll & smooth look
-      this.camera_target.rotation.z = -this.angle_dist(this.camera_target.rotation.y, this.camera.rotation.y) * this.look_roll_factor;
-      this.camera.quaternion.slerp(this.camera_target.quaternion, this.look_smooth);
+      this.camera_target.rotation.set(this.car_pitch + this.lookPitch, this.car_dir + Math.PI + this.lookYaw, 0);
+      if (this.freeLook) {
+        this.camera.quaternion.slerp(this.camera_target.quaternion, this.look_smooth);
+      } else {
+        this.camera.quaternion.copy(this.camera_target.quaternion);
+      }
     } else {
       // Smooth the orbit in spinner coordinates so forward motion cannot drag the
       // camera behind the vehicle while the player is trying to look aft.
@@ -908,13 +938,24 @@ class PlayerCar {
 
   }
 
+  getNoseDirection(out) {
+    const horizontal = Math.cos(this.car_pitch);
+    return out.set(Math.sin(this.car_dir) * horizontal, Math.sin(this.car_pitch),
+      Math.cos(this.car_dir) * horizontal);
+  }
+
   // Cleanly disengage autopilot and smoothly brake to a hover stop in Manual mode
   disengageAutopilotAndHover() {
     if (!this.autopilot) return;
     this.autopilot = false;
     this.autoaltitude = false;
     this.car_dir_to = this.car_dir;
-    this.car_pitch_to = 0;
+    if (this.cameraMode === 'first') {
+      this.car_pitch_to = this.clamp(this.car_pitch, MIN_FLIGHT_PITCH, MAX_FLIGHT_PITCH);
+      this.car_pitch_v = 0;
+    } else {
+      this.car_pitch_to = 0;
+    }
     this.car_dir_v = 0;
     this.avoidAltOffset = 0;
     this.smoothAvoidYaw = 0;

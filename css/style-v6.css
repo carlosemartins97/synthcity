@@ -1979,6 +1979,10 @@ input[type=number] {
   filter: drop-shadow(0 0 2px #000);
 }
 
+#duelReticle.cruise-reticle {
+  opacity: 0.7;
+}
+
 #duelReticle::before,
 #duelReticle::after {
   content: "";
