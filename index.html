@@ -21,7 +21,7 @@
 
     <script src="https://code.jquery.com/jquery-3.7.1.min.js" integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo=" crossorigin="anonymous"></script>
 
-    <link rel="stylesheet" href="css/style-v6.css?v=map9-duel">
+    <link rel="stylesheet" href="css/style-v6.css?v=map11">
 
   </head>
 
@@ -278,11 +278,11 @@
     <div id="fullMapOverlay" style="display:none;">
       <div id="fullMapBox">
         <div class="map-header">
-          <div>&gt; SYNTHCITY TACTICAL MAP <span id="fullMapCoords" class="c4"></span></div>
+          <div><strong>SYNTHCITY · MAPA TÁTICO</strong> <span id="fullMapCoords" class="c4"></span></div>
           <div class="map-actions">
-            <button id="mapCenterBtn" class="map-btn">[CENTER]</button>
-            <button id="mapClearWpBtn" class="map-btn">[CLEAR PIN]</button>
-            <button id="mapCloseBtn" class="map-btn map-btn-primary">[RESUME (M)]</button>
+            <button id="mapCenterBtn" class="map-btn">Centralizar</button>
+            <button id="mapClearWpBtn" class="map-btn">Limpar pin</button>
+            <button id="mapCloseBtn" class="map-btn map-btn-primary">Voltar [M]</button>
           </div>
         </div>
         <div class="map-canvas-wrap">
@@ -290,14 +290,15 @@
         </div>
         <div class="map-footer">
           <div class="map-legend">
-            <span class="legend-item"><i class="swatch sw-skyway"></i>SKYWAY</span>
-            <span class="legend-item"><i class="swatch sw-med"></i>BLOCK</span>
-            <span class="legend-item"><i class="swatch sw-tower"></i>TOWER</span>
-            <span class="legend-item"><i class="swatch sw-mega"></i>MEGABUILDING</span>
-            <span class="legend-item"><i class="swatch sw-wp"></i>WAYPOINT</span>
+            <span class="legend-item"><i class="swatch sw-street"></i>Rua</span>
+            <span class="legend-item"><i class="swatch sw-express"></i>Via expressa</span>
+            <span class="legend-item"><i class="swatch sw-building"></i>Prédio</span>
+            <span class="legend-item"><i class="swatch sw-plaza"></i>Praça</span>
+            <span class="legend-item"><i class="swatch sw-dock"></i>Sky-Dock</span>
+            <span class="legend-item"><i class="swatch sw-route"></i>Rota ativa</span>
             <span id="fullMapHostileLegend" class="legend-item" hidden><i class="swatch sw-hostile"></i>INIMIGO · COMBATE PAUSADO</span>
           </div>
-          <div id="fullMapWaypointInfo" class="c2">CLICK MAP TO SET WAYPOINT · DRAG PAN · SCROLL ZOOM</div>
+          <div id="fullMapWaypointInfo">Clique para marcar · Arraste para mover · Roda para zoom</div>
         </div>
       </div>
     </div>
@@ -379,7 +380,7 @@
     <script src="js/ui-v3.js?v=20261208f"></script>
     <script src="js/alea.js"></script>
 		<script src="js/proc-noise.js"></script>
-    <script src="dist/main.f2f9c963263fd0ed43b0.js" async></script>
+    <script src="dist/main.faff01fd1b8ceed88006.js" async></script>
 
   </body>
 </html>

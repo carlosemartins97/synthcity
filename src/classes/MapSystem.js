@@ -11,16 +11,13 @@ import {
 } from 'three';
 
 import { GeneratorUtils } from './GeneratorUtils.js';
+import { CITY_MAP_FLOOR, drawCityGeometry, FullMapCity } from './MapCity.js';
 import {
   getDistrictAt,
-  isBlockInsideCity,
   isBoulevardBlock,
-  isBoulevardX,
-  isBoulevardZ,
   isBoulevardIntersection,
   CITY_HALF_BLOCKS,
-  CITY_HALF_SIZE,
-  DISTRICT_ZONES
+  CITY_HALF_SIZE
 } from '../data/districts.js';
 import { getSkyDockAtBlock, isNearSkyDockBlock } from '../data/reactive_city.js';
 
@@ -29,6 +26,8 @@ const ROUTE_ORDER = Object.keys(ROUTE_LABELS);
 const SIDE_COLOR = 0x4df3ff;
 const SIGNAL_COLOR = 0xc56bff;
 const HOSTILE_COLOR = '#ff786e';
+const ACTIVE_ROUTE_COLOR = '#f1b56d';
+const DOCK_COLOR = '#cbb1ff';
 const NO_HOSTILES = [];
 
 function drawHostileMarker(ctx, x, y, id) {
@@ -56,6 +55,18 @@ function drawHostileMarker(ctx, x, y, id) {
   ctx.textBaseline = 'middle';
   ctx.font = 'bold 8px monospace';
   ctx.fillText(id, 0, 0.5);
+  ctx.restore();
+}
+
+function drawDockMarker(ctx, x, y, halfSize, lineWidth) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(Math.PI / 4);
+  ctx.fillStyle = '#172334';
+  ctx.fillRect(-halfSize, -halfSize, halfSize * 2, halfSize * 2);
+  ctx.strokeStyle = DOCK_COLOR;
+  ctx.lineWidth = lineWidth;
+  ctx.strokeRect(-halfSize, -halfSize, halfSize * 2, halfSize * 2);
   ctx.restore();
 }
 
@@ -120,6 +131,7 @@ class MapSystem {
     this.fullMapOverlay = document.getElementById('fullMapOverlay');
     this.fullMapCanvas = document.getElementById('fullMapCanvas');
     this.fullMapCtx = this.fullMapCanvas ? this.fullMapCanvas.getContext('2d') : null;
+    this.fullMapCity = new FullMapCity();
     this.fullMapCoordsEl = document.getElementById('fullMapCoords');
     this.fullMapWaypointInfoEl = document.getElementById('fullMapWaypointInfo');
     this.fullMapHostileLegendEl = document.getElementById('fullMapHostileLegend');
@@ -369,7 +381,7 @@ class MapSystem {
     if (info) return info;
 
     if (isBoulevardBlock(gx, gz)) {
-      info = { type: 'boulevard', bX: isBoulevardX(gx), bZ: isBoulevardZ(gz) };
+      info = { type: 'boulevard' };
       if (this.cellCache.size >= this.maxCacheSize) this.cellCache.clear();
       this.cellCache.set(key, info);
       return info;
@@ -414,125 +426,6 @@ class MapSystem {
     }
     this.cellCache.set(key, info);
     return info;
-  }
-
-  // Draw a clean architectural blueprint footprint for a city block
-  drawBlockFootprint(ctx, sx, sy, blockPx, cell, detailed) {
-    const type = cell.type;
-    if (type === 'plaza') return; // open breathing space
-
-    if (type === 'skydock') {
-      ctx.fillStyle = '#142238';
-      ctx.fillRect(sx, sy, blockPx, blockPx);
-      if (blockPx >= 5) {
-        ctx.strokeStyle = cell.cssColor || '#00fff7';
-        ctx.lineWidth = 1.2;
-        ctx.strokeRect(sx, sy, blockPx, blockPx);
-      }
-      return;
-    }
-
-    if (type === 'boulevard') {
-      // Wide Grand Express Boulevard corridor with glowing center lane divider
-      ctx.fillStyle = 'rgba(0, 210, 245, 0.13)';
-      ctx.fillRect(sx, sy, blockPx, blockPx);
-      if (blockPx >= 5) {
-        ctx.strokeStyle = 'rgba(0, 255, 247, 0.42)';
-        ctx.lineWidth = Math.max(0.8, blockPx * 0.05);
-        if (cell.bX) {
-          ctx.beginPath();
-          ctx.moveTo(sx + blockPx * 0.5, sy);
-          ctx.lineTo(sx + blockPx * 0.5, sy + blockPx);
-          ctx.stroke();
-        }
-        if (cell.bZ) {
-          ctx.beginPath();
-          ctx.moveTo(sx, sy + blockPx * 0.5);
-          ctx.lineTo(sx + blockPx, sy + blockPx * 0.5);
-          ctx.stroke();
-        }
-      }
-      return;
-    }
-
-    if (type === 'low' || type === 'medium') {
-      const fill = type === 'low' ? '#0e192b' : '#13233b';
-      const stroke = type === 'low' ? 'rgba(65, 125, 175, 0.35)' : 'rgba(85, 165, 215, 0.48)';
-
-      if (detailed && blockPx >= 10) {
-        // Real 2x2 building subdivision with inner alleys
-        const gap = Math.max(1.2, blockPx * 0.11);
-        const sub = (blockPx - gap) * 0.5;
-        ctx.fillStyle = fill;
-        ctx.strokeStyle = stroke;
-        ctx.lineWidth = 0.8;
-
-        for (let r = 0; r < 2; r++) {
-          for (let c = 0; c < 2; c++) {
-            const bx = sx + c * (sub + gap);
-            const by = sy + r * (sub + gap);
-            ctx.fillRect(bx, by, sub, sub);
-            if (blockPx >= 16) ctx.strokeRect(bx, by, sub, sub);
-          }
-        }
-      } else {
-        ctx.fillStyle = fill;
-        ctx.fillRect(sx, sy, blockPx, blockPx);
-      }
-      return;
-    }
-
-    if (type === 'high') {
-      ctx.fillStyle = '#193050';
-      ctx.fillRect(sx, sy, blockPx, blockPx);
-      if (blockPx >= 6) {
-        ctx.strokeStyle = 'rgba(110, 195, 240, 0.55)';
-        ctx.lineWidth = 0.9;
-        ctx.strokeRect(sx, sy, blockPx, blockPx);
-      }
-      return;
-    }
-
-    if (type === 'tower') {
-      ctx.fillStyle = '#203e66';
-      ctx.fillRect(sx, sy, blockPx, blockPx);
-      if (blockPx >= 6) {
-        ctx.strokeStyle = 'rgba(140, 225, 255, 0.72)';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(sx, sy, blockPx, blockPx);
-        // Inner rooftop crown outline
-        if (detailed && blockPx >= 12) {
-          const inset = blockPx * 0.24;
-          ctx.strokeStyle = 'rgba(0, 255, 247, 0.45)';
-          ctx.lineWidth = 0.8;
-          ctx.strokeRect(sx + inset, sy + inset, blockPx - inset * 2, blockPx - inset * 2);
-        }
-      }
-      return;
-    }
-
-    if (type === 'mega') {
-      ctx.fillStyle = '#283655';
-      ctx.fillRect(sx, sy, blockPx, blockPx);
-      ctx.strokeStyle = '#ffaa33';
-      ctx.lineWidth = Math.max(1.2, Math.min(2, blockPx * 0.08));
-      ctx.strokeRect(sx, sy, blockPx, blockPx);
-
-      // Subtle diamond landmark emblem at center
-      if (blockPx >= 8) {
-        const mx = sx + blockPx * 0.5;
-        const my = sy + blockPx * 0.5;
-        const d = Math.max(2.5, blockPx * 0.22);
-        ctx.beginPath();
-        ctx.moveTo(mx, my - d);
-        ctx.lineTo(mx + d, my);
-        ctx.lineTo(mx, my + d);
-        ctx.lineTo(mx - d, my);
-        ctx.closePath();
-        ctx.fillStyle = 'rgba(255, 170, 51, 0.85)';
-        ctx.fill();
-      }
-    }
   }
 
   setMissionWaypoint(x, z, label = 'MISSION', colorHex = 0xffaa33) {
@@ -873,9 +766,12 @@ class MapSystem {
         parts.push(`${ROUTE_LABELS[route]}${star}: ${dist}M`);
       }
       const hint = parts.length > 1 ? ' · [N] TROCAR ROTA ATIVA' : ' · CLIQUE NO MAPA P/ MARCAR PIN';
-      this.fullMapWaypointInfoEl.textContent = parts.length > 0
+      const label = parts.length > 0
         ? parts.join(' | ') + hint
-        : 'CLIQUE NO MAPA P/ MARCAR PIN · ARRASTE PAN · SCROLL ZOOM';
+        : 'CLIQUE PARA MARCAR · ARRASTE PARA MOVER · RODA PARA ZOOM';
+      if (this.fullMapWaypointInfoEl.textContent !== label) {
+        this.fullMapWaypointInfoEl.textContent = label;
+      }
     }
   }
 
@@ -1154,7 +1050,7 @@ class MapSystem {
     ctx.clip();
 
     // Radar background
-    ctx.fillStyle = 'rgba(6, 10, 20, 0.86)';
+    ctx.fillStyle = CITY_MAP_FLOOR;
     ctx.fillRect(0, 0, w, h);
 
     // Heading-up world transform
@@ -1162,61 +1058,18 @@ class MapSystem {
     ctx.translate(cx, cy);
     ctx.rotate(this.playerDir);
 
-    const worldRadius = (radius / scale) + this.cellSize * 2;
-    const minGx = Math.floor((this.playerX - worldRadius) / this.cellSize);
-    const maxGx = Math.floor((this.playerX + worldRadius) / this.cellSize);
-    const minGz = Math.floor((this.playerZ - worldRadius) / this.cellSize);
-    const maxGz = Math.floor((this.playerZ + worldRadius) / this.cellSize);
-    const blockPx = this.cityBlockSize * scale;
-    const roadHalf = this.roadWidth * 0.5;
+    drawCityGeometry(ctx, this, {
+      centerX: this.playerX, centerZ: this.playerZ, scale, halfWidth: radius, halfHeight: radius,
+      x: world => (this.playerX - world) * scale, y: world => (this.playerZ - world) * scale,
+      compact: true
+    });
 
-    // 1. Subtle road & major skyway grid
-    const spanPx = (worldRadius + this.cellSize) * scale;
-    for (let gx = minGx; gx <= maxGx + 1; gx++) {
-      const roadX = gx * this.cellSize - roadHalf;
-      const sx = -(roadX - this.playerX) * scale;
-      const isSkyway = (gx % 6 === 0);
-      ctx.strokeStyle = isSkyway ? 'rgba(0, 225, 245, 0.26)' : 'rgba(40, 75, 115, 0.28)';
-      ctx.lineWidth = isSkyway ? 2 : 1;
-      ctx.beginPath();
-      ctx.moveTo(sx, -spanPx);
-      ctx.lineTo(sx, spanPx);
-      ctx.stroke();
-    }
-    for (let gz = minGz; gz <= maxGz + 1; gz++) {
-      const roadZ = gz * this.cellSize - roadHalf;
-      const sy = -(roadZ - this.playerZ) * scale;
-      const isSkyway = (gz % 6 === 0);
-      ctx.strokeStyle = isSkyway ? 'rgba(0, 225, 245, 0.26)' : 'rgba(40, 75, 115, 0.28)';
-      ctx.lineWidth = isSkyway ? 2 : 1;
-      ctx.beginPath();
-      ctx.moveTo(-spanPx, sy);
-      ctx.lineTo(spanPx, sy);
-      ctx.stroke();
-    }
-
-    // 2. Architectural building footprints (finite 6km x 6km city)
-    for (let gx = minGx; gx <= maxGx; gx++) {
-      for (let gz = minGz; gz <= maxGz; gz++) {
-        if (!isBlockInsideCity(gx, gz)) continue;
-        const cell = this.getCellInfo(gx, gz);
-        const wx = gx * this.cellSize;
-        const wz = gz * this.cellSize;
-
-        // Top-down: screen +X = world -X, screen +Y = world -Z
-        const sx = -(wx + this.cityBlockSize - this.playerX) * scale;
-        const sy = -(wz + this.cityBlockSize - this.playerZ) * scale;
-
-        this.drawBlockFootprint(ctx, sx, sy, blockPx, cell, true);
-      }
-    }
-
-    // 3. Draw remaining GPS avenue route polyline ahead of the player (no software shadowBlur!)
+    // Accent the selected route above the street network.
     const navTarget = this.getActiveNavTarget();
     if (navTarget && this.gpsPath.length > 0) {
       ctx.save();
-      ctx.strokeStyle = navTarget.cssColor || '#ff00ff';
-      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = '#101a27';
+      ctx.lineWidth = 4.4;
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
       ctx.beginPath();
@@ -1227,12 +1080,16 @@ class MapSystem {
         ctx.lineTo(-(pt.x - this.playerX) * scale, -(pt.z - this.playerZ) * scale);
       }
       ctx.stroke();
+      ctx.strokeStyle = ACTIVE_ROUTE_COLOR;
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
       ctx.restore();
     }
 
-    // 4. Draw all waypoints (custom pins + mission waypoint on top)
+    // Waypoints and off-screen directions
     const edgeArrows = [];
     const drawPinOnRadar = (wp, isPrimary) => {
+      const color = isPrimary ? ACTIVE_ROUTE_COLOR : wp.cssColor || '#ff00ff';
       const dx = wp.x - this.playerX;
       const dz = wp.z - this.playerZ;
       const sx = -dx * scale;
@@ -1242,7 +1099,7 @@ class MapSystem {
       if (distPx <= radius - 10) {
         ctx.beginPath();
         ctx.arc(sx, sy, isPrimary ? 5.5 : 4, 0, Math.PI * 2);
-        ctx.fillStyle = wp.cssColor || '#ff00ff';
+        ctx.fillStyle = color;
         ctx.fill();
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = isPrimary ? 1.6 : 1;
@@ -1252,7 +1109,7 @@ class MapSystem {
         const sinD = Math.sin(this.playerDir);
         const rx = sx * cosD - sy * sinD;
         const ry = sx * sinD + sy * cosD;
-        edgeArrows.push({ angle: Math.atan2(ry, rx), color: wp.cssColor || '#ff00ff', isPrimary });
+        edgeArrows.push({ angle: Math.atan2(ry, rx), color, isPrimary });
       }
     };
 
@@ -1302,16 +1159,7 @@ class MapSystem {
         const dsx = -ddx * scale;
         const dsy = -ddz * scale;
         if (Math.hypot(dsx, dsy) <= radius - 10) {
-          ctx.save();
-          ctx.translate(dsx, dsy);
-          ctx.fillStyle = 'rgba(6, 12, 24, 0.9)';
-          ctx.fillRect(-4.5, -4.5, 9, 9);
-          ctx.strokeStyle = cfg.cssColor;
-          ctx.lineWidth = 1.4;
-          ctx.strokeRect(-4.5, -4.5, 9, 9);
-          ctx.fillStyle = cfg.cssColor;
-          ctx.fillRect(-1.5, -1.5, 3, 3);
-          ctx.restore();
+          drawDockMarker(ctx, dsx, dsy, 3.5, 1.4);
         }
       }
     }
@@ -1334,7 +1182,7 @@ class MapSystem {
     ctx.restore(); // end world rotation
 
     // Subtle radar range rings
-    ctx.strokeStyle = 'rgba(0, 255, 247, 0.16)';
+    ctx.strokeStyle = 'rgba(169, 191, 211, 0.20)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.arc(cx, cy, radius * 0.5, 0, Math.PI * 2);
@@ -1390,7 +1238,7 @@ class MapSystem {
     // Outer neon border
     ctx.beginPath();
     ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(0, 255, 247, 0.7)';
+    ctx.strokeStyle = '#609eaa';
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
@@ -1414,7 +1262,7 @@ class MapSystem {
       if (navTarget) {
         const navDist = Math.round(Math.hypot(navTarget.x - this.playerX, navTarget.z - this.playerZ));
         this.minimapWaypointEl.style.display = 'block';
-        this.minimapWaypointEl.style.borderColor = navTarget.cssColor;
+        this.minimapWaypointEl.style.borderColor = ACTIVE_ROUTE_COLOR;
         this.minimapWaypointEl.textContent = `${navTarget.label}: ${navDist}M`;
       } else {
         this.minimapWaypointEl.style.display = 'none';
@@ -1436,125 +1284,7 @@ class MapSystem {
     const toScreenX = (wx) => cx - (wx - this.mapCenterX) * scale;
     const toScreenY = (wz) => cy - (wz - this.mapCenterZ) * scale;
 
-    // 0. Draw the city floor across the viewport
-    const cityLeft = toScreenX(CITY_HALF_SIZE);
-    const cityRight = toScreenX(-CITY_HALF_SIZE);
-    const cityTop = toScreenY(CITY_HALF_SIZE);
-    const cityBottom = toScreenY(-CITY_HALF_SIZE);
-    ctx.fillStyle = '#070c18';
-    ctx.fillRect(0, 0, w, h);
-
-    // 1. Draw the 4 distinct District Zone fills
-    for (let i = 0; i < DISTRICT_ZONES.length; i++) {
-      const zone = DISTRICT_ZONES[i];
-      ctx.beginPath();
-      for (let p = 0; p < zone.polygon.length; p++) {
-        const px = toScreenX(zone.polygon[p].x);
-        const py = toScreenY(zone.polygon[p].z);
-        if (p === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-      ctx.closePath();
-      ctx.fillStyle = zone.district.mapTint;
-      ctx.fill();
-    }
-
-    // Visible world bounds clamped to the 6km x 6km city blocks
-    const halfW = (w * 0.5) / scale + this.cellSize * 2;
-    const halfH = (h * 0.5) / scale + this.cellSize * 2;
-    const minGx = Math.max(-CITY_HALF_BLOCKS, Math.floor((this.mapCenterX - halfW) / this.cellSize));
-    const maxGx = Math.min(CITY_HALF_BLOCKS - 1, Math.floor((this.mapCenterX + halfW) / this.cellSize));
-    const minGz = Math.max(-CITY_HALF_BLOCKS, Math.floor((this.mapCenterZ - halfH) / this.cellSize));
-    const maxGz = Math.min(CITY_HALF_BLOCKS - 1, Math.floor((this.mapCenterZ + halfH) / this.cellSize));
-    const blockPx = Math.max(1, this.cityBlockSize * scale);
-    const roadHalf = this.roadWidth * 0.5;
-
-    // 2. Road network & major Skyways inside city limits
-    for (let gx = minGx; gx <= maxGx + 1; gx++) {
-      const isSkyway = (gx % 6 === 0);
-      if (!isSkyway && scale < 0.09) continue;
-      const roadX = gx * this.cellSize - roadHalf;
-      const sx = toScreenX(roadX);
-      ctx.strokeStyle = isSkyway ? 'rgba(0, 225, 245, 0.24)' : 'rgba(38, 70, 108, 0.26)';
-      ctx.lineWidth = isSkyway ? Math.max(1.4, this.roadWidth * scale * 0.42) : 1;
-      ctx.beginPath();
-      ctx.moveTo(sx, cityTop);
-      ctx.lineTo(sx, cityBottom);
-      ctx.stroke();
-    }
-    for (let gz = minGz; gz <= maxGz + 1; gz++) {
-      const isSkyway = (gz % 6 === 0);
-      if (!isSkyway && scale < 0.09) continue;
-      const roadZ = gz * this.cellSize - roadHalf;
-      const sy = toScreenY(roadZ);
-      ctx.strokeStyle = isSkyway ? 'rgba(0, 225, 245, 0.24)' : 'rgba(38, 70, 108, 0.26)';
-      ctx.lineWidth = isSkyway ? Math.max(1.4, this.roadWidth * scale * 0.42) : 1;
-      ctx.beginPath();
-      ctx.moveTo(cityLeft, sy);
-      ctx.lineTo(cityRight, sy);
-      ctx.stroke();
-    }
-
-    // 3. Architectural building footprints inside the 6km x 6km city
-    const detailed = scale >= 0.09;
-    for (let gx = minGx; gx <= maxGx; gx++) {
-      for (let gz = minGz; gz <= maxGz; gz++) {
-        if (!isBlockInsideCity(gx, gz)) continue;
-        const cell = this.getCellInfo(gx, gz);
-        const wx = gx * this.cellSize;
-        const wz = gz * this.cellSize;
-
-        const sx = toScreenX(wx + this.cityBlockSize);
-        const sy = toScreenY(wz + this.cityBlockSize);
-
-        this.drawBlockFootprint(ctx, sx, sy, blockPx, cell, detailed);
-      }
-    }
-
-    // 4. Crisp glowing District Zone borders & badges so every sector is unmistakably clear!
-    for (let i = 0; i < DISTRICT_ZONES.length; i++) {
-      const zone = DISTRICT_ZONES[i];
-      ctx.save();
-      ctx.beginPath();
-      for (let p = 0; p < zone.polygon.length; p++) {
-        const px = toScreenX(zone.polygon[p].x);
-        const py = toScreenY(zone.polygon[p].z);
-        if (p === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-      ctx.closePath();
-      ctx.strokeStyle = zone.district.borderCss;
-      ctx.lineWidth = 2;
-      ctx.setLineDash([8, 5]);
-      ctx.stroke();
-      ctx.restore();
-
-      // District name pill label
-      const lx = toScreenX(zone.labelPos.x);
-      const ly = toScreenY(zone.labelPos.z);
-      if (lx > -160 && lx < w + 160 && ly > -50 && ly < h + 50) {
-        ctx.save();
-        ctx.font = 'bold 13px "Share Tech Mono", monospace';
-        const textW = ctx.measureText(zone.district.name).width;
-        ctx.fillStyle = 'rgba(6, 10, 22, 0.78)';
-        ctx.fillRect(lx - textW * 0.5 - 8, ly - 10, textW + 16, 20);
-        ctx.strokeStyle = zone.district.borderCss;
-        ctx.lineWidth = 1;
-        ctx.strokeRect(lx - textW * 0.5 - 8, ly - 10, textW + 16, 20);
-        ctx.fillStyle = zone.district.primaryCss;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(zone.district.name, lx, ly);
-        ctx.restore();
-      }
-    }
-
-    // 5. Outer 6KM City Airspace Perimeter frame
-    ctx.save();
-    ctx.strokeStyle = 'rgba(0, 255, 247, 0.85)';
-    ctx.lineWidth = 2.5;
-    ctx.strokeRect(cityLeft, cityTop, cityRight - cityLeft, cityBottom - cityTop);
-    ctx.restore();
+    this.fullMapCity.draw(ctx, this);
 
     // Draw GPS avenue route from player to primary nav target
     const px = cx - (this.playerX - this.mapCenterX) * scale;
@@ -1562,16 +1292,14 @@ class MapSystem {
     const navTarget = this.getActiveNavTarget();
 
     if (navTarget) {
-      const wpColor = navTarget.cssColor || '#ff00ff';
       const wpx = cx - (navTarget.x - this.mapCenterX) * scale;
       const wpy = cy - (navTarget.z - this.mapCenterZ) * scale;
 
       ctx.save();
-      ctx.strokeStyle = wpColor;
-      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = '#101a27';
+      ctx.lineWidth = 6;
       ctx.lineJoin = 'round';
-      ctx.shadowColor = wpColor;
-      ctx.shadowBlur = 8;
+      ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(px, py);
       if (this.gpsPath.length > 0) {
@@ -1584,6 +1312,9 @@ class MapSystem {
         ctx.lineTo(wpx, wpy);
       }
       ctx.stroke();
+      ctx.strokeStyle = ACTIVE_ROUTE_COLOR;
+      ctx.lineWidth = 2.8;
+      ctx.stroke();
       ctx.restore();
     }
 
@@ -1591,17 +1322,8 @@ class MapSystem {
     const drawFullMapMarker = (wp, isMission) => {
       const wpx = cx - (wp.x - this.mapCenterX) * scale;
       const wpy = cy - (wp.z - this.mapCenterZ) * scale;
-      const wpColor = wp.cssColor || '#ff00ff';
-      const isActiveTarget = (navTarget === wp);
-
-      if (isActiveTarget && this.missionWaypoint && this.customWaypoint) {
-        // Highlight whichever route (Mission or Custom Pin) is currently active for GPS/Autopilot
-        ctx.beginPath();
-        ctx.arc(wpx, wpy, 14, 0, Math.PI * 2);
-        ctx.strokeStyle = '#00fff7';
-        ctx.lineWidth = 1.6;
-        ctx.stroke();
-      }
+      const isActiveTarget = navTarget === wp;
+      const wpColor = isActiveTarget ? ACTIVE_ROUTE_COLOR : wp.cssColor || '#ff00ff';
 
       ctx.beginPath();
       ctx.arc(wpx, wpy, isMission ? 10 : 7.5, 0, Math.PI * 2);
@@ -1618,8 +1340,15 @@ class MapSystem {
       const tag = isActiveTarget ? ' ★' : '';
       ctx.fillStyle = wpColor;
       ctx.font = ((isMission || isActiveTarget) ? 'bold 12px' : '11px') + ' "Share Tech Mono", monospace';
-      ctx.textAlign = 'left';
-      ctx.fillText(`${wp.label}${tag} (${dist}M)`, wpx + 14, wpy + 4);
+      const text = `${wp.label}${tag} (${dist} m)`;
+      const fitsRight = wpx + 14 + ctx.measureText(text).width <= w - 8;
+      ctx.textAlign = fitsRight ? 'left' : 'right';
+      ctx.textBaseline = 'middle';
+      const labelX = wpx + (fitsRight ? 14 : -14);
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#101a27';
+      ctx.strokeText(text, labelX, wpy);
+      ctx.fillText(text, labelX, wpy);
     };
 
     if (this.customWaypoint) {
@@ -1672,29 +1401,22 @@ class MapSystem {
         ctx.restore();
       }
 
-      // Sky-Docks (Neon Repair / Drive-Thru pads)
-      for (let i = 0; i < reactivity.skyDocks.length; i++) {
-        const cfg = reactivity.skyDocks[i].cfg;
-        const dx = cx - (cfg.x - this.mapCenterX) * scale;
-        const dy = cy - (cfg.z - this.mapCenterZ) * scale;
-        ctx.save();
-        ctx.translate(dx, dy);
-        ctx.fillStyle = 'rgba(6, 12, 24, 0.92)';
-        ctx.fillRect(-6, -6, 12, 12);
-        ctx.strokeStyle = cfg.cssColor;
-        ctx.lineWidth = 1.8;
-        ctx.strokeRect(-6, -6, 12, 12);
-        ctx.fillStyle = cfg.cssColor;
-        ctx.font = 'bold 9px "Share Tech Mono", monospace';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('H', 0, 0.5);
-        ctx.restore();
+      for (const { cfg } of reactivity.skyDocks) {
+        const sx = toScreenX(cfg.x);
+        const sy = toScreenY(cfg.z);
+        if (sx < 0 || sx > w || sy < 0 || sy > h) continue;
+        drawDockMarker(ctx, sx, sy, 5, 2);
 
-        ctx.fillStyle = cfg.cssColor;
-        ctx.font = '10px "Share Tech Mono", monospace';
-        ctx.textAlign = 'left';
-        ctx.fillText(cfg.name, dx + 10, dy + 3);
+        ctx.fillStyle = DOCK_COLOR;
+        ctx.strokeStyle = '#101a27';
+        ctx.lineWidth = 4;
+        ctx.font = 'bold 11px "Share Tech Mono", monospace';
+        ctx.textBaseline = 'middle';
+        const fitsRight = sx + 14 + ctx.measureText(cfg.name).width <= w - 8;
+        ctx.textAlign = fitsRight ? 'left' : 'right';
+        const labelX = sx + (fitsRight ? 14 : -14);
+        ctx.strokeText(cfg.name, labelX, sy);
+        ctx.fillText(cfg.name, labelX, sy);
       }
     }
 
@@ -1760,9 +1482,10 @@ class MapSystem {
 
     // Update header readouts
     if (this.fullMapCoordsEl) {
-      const secX = Math.floor(this.playerX / this.cellSize);
-      const secZ = Math.floor(this.playerZ / this.cellSize);
-      this.fullMapCoordsEl.textContent = `POS: (${Math.round(this.playerX)}, ${Math.round(this.playerZ)}) | SECTOR [${secX}, ${secZ}] | ZOOM: ${Math.round(scale * 100)}%`;
+      const district = getDistrictAt(this.playerX, this.playerZ);
+      const zoom = Math.round(scale / this.minMapScale * 100);
+      const label = `${district.name} · ZOOM ${zoom}%`;
+      if (this.fullMapCoordsEl.textContent !== label) this.fullMapCoordsEl.textContent = label;
     }
     this.updateWaypointLabels();
   }

@@ -285,8 +285,8 @@ body {
 
 #minimapCanvas {
   border-radius: 50%;
-  box-shadow: 0 0 18px rgba(0, 255, 247, 0.35), inset 0 0 14px rgba(0, 133, 129, 0.45);
-  background: rgba(8, 2, 20, 0.7);
+  box-shadow: 0 0 12px rgba(96, 158, 170, 0.25);
+  background: #101a27;
 }
 
 .minimap-meta {
@@ -295,8 +295,8 @@ body {
   align-items: center;
   padding: 3px 10px;
   font-size: 0.75rem;
-  background: rgba(15, 0, 32, 0.65);
-  border: 1px solid rgba(0, 255, 247, 0.4);
+  background: #101a27;
+  border: 1px solid #35495d;
 }
 
 .minimap-wp {
@@ -304,6 +304,12 @@ body {
   padding: 2px 8px;
   background: rgba(38, 0, 75, 0.72);
   border: 1px solid rgba(255, 0, 255, 0.6);
+}
+
+#minimapWaypoint {
+  color: #f1b56d;
+  background: #101a27;
+  text-shadow: none;
 }
 
 #minimapHostile {
@@ -327,6 +333,8 @@ body {
   height: 100%;
   display: flex;
   flex-direction: column;
+  color: #d7e4f0;
+  text-shadow: none;
 }
 
 .map-header, .map-footer {
@@ -337,15 +345,26 @@ body {
   flex-wrap: wrap;
   gap: 10px;
   padding: 8px 14px;
-  background: rgba(20, 0, 44, 0.92);
-  border-bottom: 1px solid rgba(0, 255, 247, 0.45);
+  background: #101a27;
+  border-bottom: 1px solid #35495d;
   font-size: 0.85rem;
 }
 
 .map-footer {
   border-bottom: none;
-  border-top: 1px solid rgba(0, 255, 247, 0.45);
+  border-top: 1px solid #35495d;
   font-size: 0.78rem;
+}
+
+#fullMapCoords {
+  display: inline-block;
+  margin-left: 10px;
+  color: #a9bfd3;
+  text-shadow: none;
+}
+
+#fullMapWaypointInfo {
+  color: #a9bfd3;
 }
 
 .map-actions {
@@ -360,24 +379,22 @@ body {
   text-transform: uppercase;
   padding: 5px 10px;
   background: transparent;
-  color: var(--terminalprimary);
-  border: 1px solid var(--terminalprimary);
-  box-shadow: 0 0 8px rgba(0, 133, 129, 0.45);
+  color: #d7e4f0;
+  border: 1px solid #4a657c;
 }
 
 .map-btn:hover {
-  background: rgba(0, 255, 247, 0.16);
+  background: #23394c;
 }
 
 .map-btn-primary {
-  color: #fff;
-  border-color: var(--terminalsecondary);
-  background: rgba(255, 0, 255, 0.25);
-  box-shadow: 0 0 12px rgba(255, 0, 255, 0.45);
+  color: #c3f1f2;
+  border-color: #609eaa;
+  background: #204655;
 }
 
 .map-btn-primary:hover {
-  background: rgba(255, 0, 255, 0.45);
+  background: #2a5868;
 }
 
 .map-canvas-wrap {
@@ -416,11 +433,12 @@ body {
   border: 1px solid rgba(255, 255, 255, 0.35);
 }
 
-.sw-skyway { background: rgba(0, 225, 245, 0.55); border-color: #00fff7; }
-.sw-med { background: #13233b; border-color: rgba(85, 165, 215, 0.65); }
-.sw-tower { background: #203e66; border-color: rgba(140, 225, 255, 0.85); }
-.sw-mega { background: #283655; border-color: #ffaa33; }
-.sw-wp { background: #ff00ff; border-radius: 50%; border-color: #00fff7; }
+.sw-street { width: 16px; height: 4px; border: 0; background: #586e84; }
+.sw-express { width: 17px; height: 8px; border-color: #609eaa; background: #255461; }
+.sw-building { border-top-color: #708499; background: #465b70; }
+.sw-plaza { border-color: #4c766c; background: #24413e; }
+.sw-dock { width: 8px; height: 8px; border: 2px solid #cbb1ff; transform: rotate(45deg); }
+.sw-route { width: 17px; height: 3px; border: 0; background: #f1b56d; }
 
 .sw-hostile {
   width: 8px;

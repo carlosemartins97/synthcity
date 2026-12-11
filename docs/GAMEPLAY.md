@@ -79,9 +79,10 @@ A simulação atmosférica roda continuamente em modo **Dynamic** padrão:
 - **Painel Inferior Direito (Ambiente e Rádio):**
   - `TIME` (`DYNAMIC` / `NIGHT` / `DAY`), `WEATHER` (`DYNAMIC` / `CLEAR` / `RAIN` / `STORM`), **equalizador neon animado**, estação FM (`ALL MIX` / `NIGHT DRIVE` / `CHILL WAVE`), estado (`ON AIR` / `PAUSED`), título + artista e barra visual de volume (`VOL`).
 - **Minimapa Circular (Canto Superior Direito):**
-  - Radar *heading-up* (rotaciona acompanhando a frente do carro) com indicador de Norte (`N`), coordenadas do setor (`SEC [X, Z]`), classificação visual dos quarteirões (Megabuildings, Torres, Blocos, Praças) e distância/seta na borda apontando para o Waypoint ativo.
+  - Radar *heading-up* (rotaciona acompanhando a frente do carro) com indicador de Norte (`N`) e coordenadas do setor (`SEC [X, Z]`). Usa as mesmas faixas ciano para expressas, rota âmbar e losangos violetas para Sky-Docks do mapa geral, com prédios simplificados para leitura durante o voo. A seta na borda aponta para o destino quando ele sai do círculo.
 - **Mapa Geral Tático (`M`) & Beacon 3D:**
-  - O mapa ocupa toda a área entre os controles e a legenda. Use o *scroll* para dar zoom e arraste para explorar. O zoom máximo de afastamento depende do tamanho da janela e mantém a cidade preenchendo a área visível. Arraste para alcançar as extremidades em janelas largas. Clique para marcar um pin manual e use `[CLEAR PIN]` para limpá-lo.
+  - O mapa ocupa toda a área entre os controles e a legenda. Use a roda do mouse para dar zoom e arraste para explorar. O limite de zoom mantém a cidade preenchendo a área visível. Clique para marcar um pin manual e use **Limpar pin** para removê-lo.
+  - As ruas locais são corredores estreitos entre os prédios. A cruz central e o anel do Neon Core aparecem como vias expressas contínuas em ciano. Ao aproximar, os quarteirões ganham detalhes de telhado. As praças têm fundo verde discreto, os Sky-Docks são losangos violetas e a rota ativa é âmbar. O indicador de norte e a escala mostram a orientação e as distâncias.
   - Cada ponto gera um **beacon holográfico 3D** (com fade ao se aproximar para não ofuscar o carro) e o GPS A\* traça a rota pelas avenidas priorizando a missão ativa.
 
 ---
@@ -115,7 +116,7 @@ Inspirado em **Cloudpunk**, o modo de entregas traz narrativa pelo rádio com le
   - **EMERALD SPIRE** (Faixa Norte — Verde Esmeralda & Azul-petróleo)
   - **CRIMSON SECTOR** (Leste — Vermelho & Âmbar)
   - **VIOLET INDUSTRIAL** (Sul/Oeste — Roxo & Laranja)
-  - Ao cruzar de um bairro para outro, a névoa, as luzes urbanas e os arcos neon mudam suavemente de cor, com aviso no topo e identificação no HUD (`SECTOR`) e bordas tracejadas no Mapa Geral (`M`).
+  - Ao cruzar de um bairro para outro, a névoa, as luzes urbanas e os arcos neon mudam suavemente de cor, com aviso no topo e identificação no HUD (`SECTOR`). No mapa geral (`M`), cada distrito tem um fundo levemente colorido e o cabeçalho mostra o distrito atual.
 - **Vida Visual:**
   - **Grandes Boulevards Expressos (`152m` de largura):** cruz central + anel viário ao redor do `NEON CORE` livres de prédios, com **tráfego em mão dupla** (múltiplas faixas indo e voltando com rios de luz vermelhos e ciano), **faixas holográficas centrais**, **mega arcos neon** na cor do distrito e **prioridade no GPS A\***!
   - **Rios de Luz no Tráfego:** carros voadores deixam rastros vermelhos (traseiros) e ciano/brancos (faróis) pelas avenidas.

@@ -137,7 +137,8 @@ Possui dois modos alternáveis com **`X`**, câmera 1ª/3ª pessoa com **`V`/`C`
 ## 8. Metrópole Finita (`6km × 6km`), Distritos, Eventos e Mapa (`MapSystem` + `WorldEvents`)
 
 - **[src/data/districts.js](../src/data/districts.js):** trava a seed canônica `#9746` e define a metrópole finita de `40 × 40` blocos (`[-3040m, +3040m]`) dividida em **4 distritos geométricos** (`NEON CORE`, `EMERALD SPIRE`, `CRIMSON SECTOR`, `VIOLET INDUSTRIAL`).
-- **[src/classes/MapSystem.js](../src/classes/MapSystem.js):** renderiza em Canvas 2D o **minimapa circular** e o **mapa geral (`M`)** com bordas neon dos 4 distritos, perímetro de 6km, marcadores do episódio, do contrato extra e do pin pessoal (alternância com `N`), **GPS A\*** persistente que desvia de megabuildings e **beacons holográficos 3D** com fade de proximidade.
+- **[src/classes/MapSystem.js](../src/classes/MapSystem.js):** renderiza em Canvas 2D o **minimapa circular** e os elementos dinâmicos do **mapa geral (`M`)**. Gerencia marcadores do episódio, do contrato extra e do pin pessoal (alternância com `N`), **GPS A\*** persistente que desvia de megabuildings e **beacons holográficos 3D** com fade de proximidade.
+- **[src/classes/MapCity.js](../src/classes/MapCity.js):** compartilha a geometria das ruas, vias expressas e volumes esquemáticos dos prédios entre os dois mapas. No mapa geral, a base é reaproveitada enquanto centro, zoom e dimensões permanecem iguais. O minimapa usa volumes compactos e mantém o limite de atualização de 24 FPS.
 - **[src/classes/WorldEvents.js](../src/classes/WorldEvents.js):** gerencia **dirigíveis publicitários** com holofotes no céu, **perseguições policiais aéreas** (giroflex vermelho/azul + sirene espacial Web Audio) e eventos opcionais de **Carga Perdida (S.O.S.)** exibidos no radar e no mapa.
 
 ---
