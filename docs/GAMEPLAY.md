@@ -81,7 +81,7 @@ A simulação atmosférica roda continuamente em modo **Dynamic** padrão:
 - **Minimapa Circular (Canto Superior Direito):**
   - Radar *heading-up* (rotaciona acompanhando a frente do carro) com indicador de Norte (`N`), coordenadas do setor (`SEC [X, Z]`), classificação visual dos quarteirões (Megabuildings, Torres, Blocos, Praças) e distância/seta na borda apontando para o Waypoint ativo.
 - **Mapa Geral Tático (`M`) & Beacon 3D:**
-  - Mapa interativo em tela cheia sobre a cidade infinita: arraste para navegar (*pan*), use o *scroll* para dar zoom e clique em qualquer ponto para **adicionar pins customizados** (sem nunca apagar a missão ativa! O botão `[CLEAR PINS]` limpa apenas seus pins manuais).
+  - O mapa ocupa toda a área entre os controles e a legenda. Use o *scroll* para dar zoom e arraste para explorar. O zoom máximo de afastamento depende do tamanho da janela e mantém a cidade preenchendo a área visível. Arraste para alcançar as extremidades em janelas largas. Clique para marcar um pin manual e use `[CLEAR PIN]` para limpá-lo.
   - Cada ponto gera um **beacon holográfico 3D** (com fade ao se aproximar para não ofuscar o carro) e o GPS A\* traça a rota pelas avenidas priorizando a missão ativa.
 
 ---

@@ -320,28 +320,18 @@ body {
   position: absolute;
   inset: 0;
   display: flex;
-  justify-content: center;
-  align-items: center;
-  padding: 2rem;
-  background: rgba(12, 0, 28, 0.82);
-  background-image: url('../img/scanline.png');
-  backdrop-filter: blur(8px);
 }
 
 #fullMapBox {
   width: 100%;
   height: 100%;
-  max-width: 1180px;
-  max-height: 780px;
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--terminalprimary);
-  box-shadow: 0 0 24px rgba(0, 255, 247, 0.3);
-  background: #070214;
 }
 
 .map-header, .map-footer {
   display: flex;
+  flex-shrink: 0;
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
@@ -392,11 +382,14 @@ body {
 
 .map-canvas-wrap {
   flex: 1;
+  min-height: 0;
   position: relative;
   overflow: hidden;
 }
 
 #fullMapCanvas {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   display: block;

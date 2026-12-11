@@ -1,6 +1,7 @@
 import { BASE_CARGO_RANGE, LONG_RANGE_RADAR, SIGNAL_BROKER } from '../data/commerce.js';
 import {
   Group,
+  MathUtils,
   Mesh,
   CylinderGeometry,
   TorusGeometry,
@@ -96,18 +97,16 @@ class MapSystem {
     this.routeTargetIdx = 1;   // current target vertex index along gpsPath
     this.routeGoalKey = '';    // only recompute when goal changes or player leaves the route
 
-    // Full map camera (pan & zoom) — allows viewing the entire 6km x 6km city cleanly
+    // Full map camera (pan & zoom)
     this.mapCenterX = 0;
     this.mapCenterZ = 0;
     this.mapScale = 0.14; // pixels per world unit
-    this.minMapScale = 0.075;
+    this.minMapScale = 0;
     this.maxMapScale = 0.9;
     this.isDragging = false;
     this.dragMoved = false;
     this.dragStartX = 0;
     this.dragStartY = 0;
-    this.dragOriginCenterX = 0;
-    this.dragOriginCenterZ = 0;
 
     // Minimap DOM
     this.minimapContainer = document.getElementById('minimapContainer');
@@ -917,9 +916,22 @@ class MapSystem {
     if (!this.fullMapCanvas) return;
     const rect = this.fullMapCanvas.getBoundingClientRect();
     if (rect.width > 0 && rect.height > 0) {
-      this.fullMapCanvas.width = Math.floor(rect.width);
-      this.fullMapCanvas.height = Math.floor(rect.height);
+      const width = Math.floor(rect.width);
+      const height = Math.floor(rect.height);
+      if (this.fullMapCanvas.width !== width) this.fullMapCanvas.width = width;
+      if (this.fullMapCanvas.height !== height) this.fullMapCanvas.height = height;
+      this.minMapScale = Math.max(width, height) / (CITY_HALF_SIZE * 2);
+      this.setFullMapView(this.mapScale, this.mapCenterX, this.mapCenterZ);
     }
+  }
+
+  setFullMapView(scale, centerX, centerZ) {
+    const { width, height } = this.fullMapCanvas;
+    this.mapScale = MathUtils.clamp(scale, this.minMapScale, Math.max(this.minMapScale, this.maxMapScale));
+    const limitX = Math.max(0, CITY_HALF_SIZE - width / (2 * this.mapScale));
+    const limitZ = Math.max(0, CITY_HALF_SIZE - height / (2 * this.mapScale));
+    this.mapCenterX = MathUtils.clamp(centerX, -limitX, limitX);
+    this.mapCenterZ = MathUtils.clamp(centerZ, -limitZ, limitZ);
   }
 
   bindFullMapEvents() {
@@ -931,8 +943,7 @@ class MapSystem {
 
     if (centerBtn) {
       centerBtn.addEventListener('click', () => {
-        this.mapCenterX = this.playerX;
-        this.mapCenterZ = this.playerZ;
+        this.setFullMapView(this.mapScale, this.playerX, this.playerZ);
         this.renderFullMap();
       });
     }
@@ -949,28 +960,29 @@ class MapSystem {
     }
 
     this.fullMapCanvas.addEventListener('mousedown', (e) => {
-      if (!this.isOpen) return;
+      if (!this.isOpen || e.button !== 0) return;
       this.isDragging = true;
       this.dragMoved = false;
       this.dragStartX = e.clientX;
       this.dragStartY = e.clientY;
-      this.dragOriginCenterX = this.mapCenterX;
-      this.dragOriginCenterZ = this.mapCenterZ;
     });
 
     window.addEventListener('mousemove', (e) => {
       if (!this.isOpen || !this.isDragging) return;
       const dxPx = e.clientX - this.dragStartX;
       const dyPx = e.clientY - this.dragStartY;
-      if (Math.hypot(dxPx, dyPx) > 4) this.dragMoved = true;
+      if (!this.dragMoved && Math.hypot(dxPx, dyPx) <= 4) return;
+      this.dragMoved = true;
+      this.dragStartX = e.clientX;
+      this.dragStartY = e.clientY;
 
       // Remember: screen +X is world -X, screen +Y is world -Z
-      this.mapCenterX = this.dragOriginCenterX + dxPx / this.mapScale;
-      this.mapCenterZ = this.dragOriginCenterZ + dyPx / this.mapScale;
+      this.setFullMapView(this.mapScale, this.mapCenterX + dxPx / this.mapScale,
+        this.mapCenterZ + dyPx / this.mapScale);
     });
 
     window.addEventListener('mouseup', (e) => {
-      if (!this.isOpen || !this.isDragging) return;
+      if (!this.isOpen || !this.isDragging || e.button !== 0) return;
       this.isDragging = false;
 
       // Clean click: select Mission or Custom Pin if clicked nearby, otherwise place/move the single Custom Pin
@@ -1022,19 +1034,20 @@ class MapSystem {
     });
 
     this.fullMapCanvas.addEventListener('wheel', (e) => {
-      if (!this.isOpen) return;
+      if (!this.isOpen || e.deltaY === 0) return;
       e.preventDefault();
       const zoomFactor = e.deltaY < 0 ? 1.15 : 0.87;
-      this.mapScale = Math.min(this.maxMapScale, Math.max(this.minMapScale, this.mapScale * zoomFactor));
+      this.setFullMapView(this.mapScale * zoomFactor, this.mapCenterX, this.mapCenterZ);
       this.renderFullMap();
     }, { passive: false });
 
-    window.addEventListener('resize', () => {
+    const mapResizeObserver = new ResizeObserver(() => {
       if (this.isOpen) {
         this.resizeFullMap();
         this.renderFullMap();
       }
     });
+    mapResizeObserver.observe(this.fullMapCanvas);
   }
 
   animateBeacon(beacon, wx, wz, dt) {
@@ -1419,20 +1432,17 @@ class MapSystem {
     const cy = h * 0.5;
     const scale = this.mapScale;
 
-    ctx.fillStyle = '#03050c';
-    ctx.fillRect(0, 0, w, h);
-
     // Helper: convert world (wx, wz) to full-map canvas (sx, sy)
     const toScreenX = (wx) => cx - (wx - this.mapCenterX) * scale;
     const toScreenY = (wz) => cy - (wz - this.mapCenterZ) * scale;
 
-    // 0. Draw city floor inside the 6km x 6km perimeter
+    // 0. Draw the city floor across the viewport
     const cityLeft = toScreenX(CITY_HALF_SIZE);
     const cityRight = toScreenX(-CITY_HALF_SIZE);
     const cityTop = toScreenY(CITY_HALF_SIZE);
     const cityBottom = toScreenY(-CITY_HALF_SIZE);
     ctx.fillStyle = '#070c18';
-    ctx.fillRect(cityLeft, cityTop, cityRight - cityLeft, cityBottom - cityTop);
+    ctx.fillRect(0, 0, w, h);
 
     // 1. Draw the 4 distinct District Zone fills
     for (let i = 0; i < DISTRICT_ZONES.length; i++) {
