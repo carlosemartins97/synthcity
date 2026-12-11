@@ -306,6 +306,13 @@ body {
   border: 1px solid rgba(255, 0, 255, 0.6);
 }
 
+#minimapHostile {
+  color: #ffd0ca;
+  background: #2d1118;
+  border-color: #ff786e;
+  font-weight: bold;
+}
+
 /* full tactical map */
 
 #fullMapOverlay {
@@ -421,6 +428,23 @@ body {
 .sw-tower { background: #203e66; border-color: rgba(140, 225, 255, 0.85); }
 .sw-mega { background: #283655; border-color: #ffaa33; }
 .sw-wp { background: #ff00ff; border-radius: 50%; border-color: #00fff7; }
+
+.sw-hostile {
+  width: 8px;
+  height: 8px;
+  margin: 0 2px;
+  background: #ff786e;
+  border-color: #ffd0ca;
+  transform: rotate(45deg);
+}
+
+#fullMapHostileLegend {
+  color: #ffd0ca;
+}
+
+#fullMapHostileLegend[hidden] {
+  display: none;
+}
 
 #mapToast {
   z-index: 450;
@@ -1737,4 +1761,241 @@ input[type=number] {
 }
 #enterBtn.pause-resume-btn:hover {
   box-shadow: 0 0 32px rgba(0, 255, 149, 0.82);
+}
+
+#duelPanel {
+  position: fixed;
+  z-index: 395;
+  top: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  gap: 5px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 10px 16px;
+  border: 1px solid #53868f;
+  border-top: 2px solid #85e9f6;
+  background: #09131deb;
+  color: #e6f7fb;
+  text-align: center;
+  font: 12px/1.35 monospace;
+  pointer-events: none;
+}
+
+#duelPanel[hidden], .duel-marker[hidden], #duelReticle[hidden] {
+  display: none;
+}
+
+#duelStatus {
+  color: #9ceaf3;
+}
+
+#duelHint {
+  color: #bbccd4;
+}
+
+#duelPanel.duel-threat {
+  border-color: #ffab66;
+}
+
+#duelPanel.duel-threat #duelStatus {
+  color: #ffba81;
+}
+
+.duel-readouts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.duel-readouts strong {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 142px;
+  padding: 7px 8px;
+  border: 1px solid #456171;
+  background: #172633;
+  color: #e0e9ee;
+}
+
+.duel-readouts kbd {
+  padding: 0 4px;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  font: inherit;
+}
+
+#duelAim.duel-locked {
+  border-color: #a3f4ff;
+  background: #0a4456;
+  color: #e5fdff;
+}
+
+#duelWeapon.duel-ready {
+  border-color: #b3f8a0;
+  background: #244d29;
+  color: #efffe9;
+}
+
+#duelCharge {
+  height: 3px;
+  background: #314755;
+}
+
+#duelCharge i {
+  display: block;
+  height: 100%;
+  background: #a4f78d;
+  transform-origin: left;
+}
+
+#duelEscape {
+  display: grid;
+  gap: 4px;
+  padding: 5px 0;
+  color: #b3f6ff;
+}
+
+#duelEscape[hidden] {
+  display: none;
+}
+
+.duel-escape-track {
+  height: 4px;
+  background: #314755;
+}
+
+.duel-escape-track i {
+  display: block;
+  height: 100%;
+  background: #94ecf8;
+  transform-origin: left;
+}
+
+#duelEscape.duel-escape-losing {
+  color: #ffcf9d;
+}
+
+.duel-escape-losing .duel-escape-track i {
+  background: #ffad66;
+}
+
+#duelStatus:empty {
+  display: none;
+}
+
+#duelPanel.duel-damage {
+  border-color: #ff968d;
+}
+
+#duelPanel.duel-damage #duelStatus {
+  color: #ffb2ab;
+}
+
+.duel-marker,
+#duelReticle {
+  position: fixed;
+  z-index: 390;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.duel-marker {
+  box-sizing: border-box;
+  width: 44px;
+  height: 26px;
+  border: 2px dashed #ffd299;
+  color: #ffe1b9;
+  box-shadow: 0 0 0 1px #131927;
+}
+
+.duel-marker .duel-marker-label {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px 6px;
+  background: #09131deb;
+  white-space: nowrap;
+  font: bold 11px/1 monospace;
+}
+
+.duel-marker-hull {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: repeat(4, 10px);
+  gap: 2px;
+  padding: 2px;
+  background: #09131df2;
+}
+
+.duel-marker-hull i {
+  display: block;
+  height: 5px;
+  background: #ffc27d;
+}
+
+.duel-marker-hull i.duel-pip-spent {
+  background: #263b4b;
+  box-shadow: inset 0 0 0 1px #5c6e7b;
+}
+
+.duel-marker.duel-locked {
+  border: 3px solid #94f4ff;
+  color: #c4f9ff;
+}
+
+#duelReticle {
+  width: 15px;
+  height: 15px;
+  color: #e6f7fb;
+  filter: drop-shadow(0 0 2px #000);
+}
+
+#duelReticle::before,
+#duelReticle::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: currentColor;
+}
+
+#duelReticle::before {
+  width: 15px;
+  height: 2px;
+}
+
+#duelReticle::after {
+  width: 2px;
+  height: 15px;
+}
+
+#duelReticle.duel-locked {
+  color: #94f4ff;
+}
+
+.duel-marker.duel-attacking,
+.duel-marker.duel-attacking.duel-locked {
+  border-color: #ff986e;
+  color: #ffbf9c;
+}
+
+.duel-hit-damage {
+  position: absolute;
+  top: -9px;
+  left: calc(100% + 6px);
+  padding: 2px 4px;
+  border: 1px solid #a65e29;
+  background: #20140dec;
+  color: #ffe0a6;
+  white-space: nowrap;
+  font: bold 15px/1 monospace;
 }

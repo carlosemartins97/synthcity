@@ -42,6 +42,7 @@ import { CourierSystem } from './classes/CourierSystem.js';
 import { ProgressSave } from './classes/ProgressSave.js';
 import { SideContracts } from './classes/SideContracts.js';
 import { WorldEvents } from './classes/WorldEvents.js';
+import { SpinnerDuel } from './classes/SpinnerDuel.js';
 import { CityReactivity } from './classes/CityReactivity.js';
 import { CANONICAL_WORLD_SEED, CITY_HALF_BLOCKS } from './data/districts.js';
 
@@ -620,6 +621,7 @@ class Game {
         weather: this.weather,
         worldEvents: this.worldEvents
       });
+      this.spinnerDuel = new SpinnerDuel(this);
     }
   }
 
@@ -821,12 +823,18 @@ class Game {
 
     // update
 
-    this.player.update(delta);
+    const duel = this.spinnerDuel;
+    duel?.handleShortcut(this.playerController);
+    if (duel?.active) this.playerController.key_pressed_x = false;
+    if (!duel?.active || this.playerController.enabled) this.player.update(delta);
     if (this.radio) this.radio.update();
     if (this.dialogue) this.dialogue.update(delta, this.playerController);
-    if (this.courier) this.courier.update(delta, this.playerController);
+    if (this.courier && !duel?.active) this.courier.update(delta, this.playerController);
     if (this.worldEvents) this.worldEvents.update(delta, this.player.body.position);
-    if (this.cityReactivity) this.cityReactivity.update(delta, this.player.body.position, this.playerController);
+    if (this.cityReactivity) {
+      this.cityReactivity.update(delta, this.player.body.position, this.playerController, !duel?.active);
+    }
+    duel?.update(delta, this.playerController);
     this.playerController.update();
 
     if (this.mapSystem) {

@@ -27,6 +27,36 @@ const ROUTE_LABELS = { mission: 'MISSÃO', side: 'CONTRATO EXTRA', custom: 'PIN'
 const ROUTE_ORDER = Object.keys(ROUTE_LABELS);
 const SIDE_COLOR = 0x4df3ff;
 const SIGNAL_COLOR = 0xc56bff;
+const HOSTILE_COLOR = '#ff786e';
+const NO_HOSTILES = [];
+
+function drawHostileMarker(ctx, x, y, id) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.beginPath();
+  ctx.arc(0, 0, 9, 0, Math.PI * 2);
+  ctx.strokeStyle = '#190e16';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+  ctx.strokeStyle = HOSTILE_COLOR;
+  ctx.lineWidth = 1.3;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(0, -6);
+  ctx.lineTo(6, 0);
+  ctx.lineTo(0, 6);
+  ctx.lineTo(-6, 0);
+  ctx.closePath();
+  ctx.fillStyle = HOSTILE_COLOR;
+  ctx.fill();
+  ctx.fillStyle = '#190e16';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = 'bold 8px monospace';
+  ctx.fillText(id, 0, 0.5);
+  ctx.restore();
+}
 
 class MapSystem {
 
@@ -85,6 +115,7 @@ class MapSystem {
     this.minimapCtx = this.minimapCanvas ? this.minimapCanvas.getContext('2d') : null;
     this.minimapSectorEl = document.getElementById('minimapSector');
     this.minimapWaypointEl = document.getElementById('minimapWaypoint');
+    this.minimapHostileEl = document.getElementById('minimapHostile');
 
     // Full map DOM
     this.fullMapOverlay = document.getElementById('fullMapOverlay');
@@ -92,6 +123,7 @@ class MapSystem {
     this.fullMapCtx = this.fullMapCanvas ? this.fullMapCanvas.getContext('2d') : null;
     this.fullMapCoordsEl = document.getElementById('fullMapCoords');
     this.fullMapWaypointInfoEl = document.getElementById('fullMapWaypointInfo');
+    this.fullMapHostileLegendEl = document.getElementById('fullMapHostileLegend');
     this.mapToastEl = document.getElementById('mapToast');
 
     // 3D Beacons: one for active mission, one for single custom pin
@@ -1096,7 +1128,8 @@ class MapSystem {
     const cx = w * 0.5;
     const cy = h * 0.5;
     const radius = Math.min(cx, cy) - 4;
-    const scale = 0.095; // pixels per world unit (~900 units visible radius)
+    const hostiles = window.game?.spinnerDuel?.hostiles ?? NO_HOSTILES;
+    const scale = hostiles.length > 0 ? 0.26 : 0.095; // tighter radar scale during combat
 
     ctx.clearRect(0, 0, w, h);
 
@@ -1270,6 +1303,21 @@ class MapSystem {
       }
     }
 
+    let nearestHostile = null;
+    let nearestDistance = Infinity;
+    for (const contact of hostiles) {
+      const { x, y, z } = contact.position;
+      const dx = x - this.playerX;
+      const dz = z - this.playerZ;
+      const distance = Math.hypot(dx, y - this.playerY, dz);
+      if (distance < nearestDistance) {
+        nearestHostile = contact;
+        nearestDistance = distance;
+      }
+      const markerScale = Math.min(scale, (radius - 12) / Math.max(1, Math.hypot(dx, dz)));
+      drawHostileMarker(ctx, -dx * markerScale, -dz * markerScale, contact.id);
+    }
+
     ctx.restore(); // end world rotation
 
     // Subtle radar range rings
@@ -1332,6 +1380,16 @@ class MapSystem {
     ctx.strokeStyle = 'rgba(0, 255, 247, 0.7)';
     ctx.lineWidth = 1.5;
     ctx.stroke();
+
+    if (this.minimapHostileEl) {
+      this.minimapHostileEl.hidden = !nearestHostile;
+      if (nearestHostile) {
+        const vertical = Math.round(nearestHostile.position.y - this.playerY);
+        const altitude = vertical === 0 ? 'MESMA ALT' : `${vertical > 0 ? '↑' : '↓'} ${Math.abs(vertical)} M`;
+        const readout = `COMBATE · #${nearestHostile.id} ${Math.round(nearestDistance)} M · ${altitude}`;
+        if (this.minimapHostileEl.textContent !== readout) this.minimapHostileEl.textContent = readout;
+      }
+    }
 
     // Update minimap text readouts
     if (this.minimapSectorEl) {
@@ -1650,6 +1708,27 @@ class MapSystem {
       ctx.font = 'bold 11px "Share Tech Mono", monospace';
       ctx.textAlign = 'left';
       ctx.fillText(`S.O.S. (${sdist}M · ALT ${sosCargoFull.y}M · ${Math.ceil(sosCargoFull.timeLeft)}S)`, sx + 12, sy + 4);
+    }
+
+    const hostiles = window.game?.spinnerDuel?.hostiles ?? NO_HOSTILES;
+    if (this.fullMapHostileLegendEl) this.fullMapHostileLegendEl.hidden = hostiles.length === 0;
+    for (const contact of hostiles) {
+      const x = toScreenX(contact.position.x);
+      const y = toScreenY(contact.position.z);
+      drawHostileMarker(ctx, x, y, contact.id);
+      ctx.save();
+      ctx.fillStyle = '#ffd0ca';
+      ctx.strokeStyle = '#190e16';
+      ctx.lineWidth = 3;
+      ctx.font = 'bold 12px "Share Tech Mono", monospace';
+      ctx.textAlign = x > w * 0.75 ? 'right' : 'left';
+      ctx.textBaseline = 'middle';
+      const labelX = x + (ctx.textAlign === 'right' ? -13 : 13);
+      const label = `DRONE ${contact.id} · ALT ${Math.round(contact.position.y)} M`;
+      const labelY = y + (contact.id % 2 === 1 ? -14 : 14);
+      ctx.strokeText(label, labelX, labelY);
+      ctx.fillText(label, labelX, labelY);
+      ctx.restore();
     }
 
     // Player arrow (rotated to heading on North-up map)

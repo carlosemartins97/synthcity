@@ -37,6 +37,7 @@ class PlayerController {
 		this.key_pressed_b = false;
 		this.key_pressed_l = false;
 		this.key_pressed_i = false;
+		this.key_pressed_h = false;
     this.key_pressed_right_bracket = false;
 		this.key_pressed_left_bracket = false;
     this.key_pressed_p = false;
@@ -53,6 +54,7 @@ class PlayerController {
 		this.mb_middle = false;
 		this.mb_left = false;
 
+		this.mb_left_pressed = false;
 		this.mb_left_released = false;
 
 		var self = this;
@@ -82,6 +84,7 @@ class PlayerController {
 		this.key_pressed_b = false;
 		this.key_pressed_l = false;
 		this.key_pressed_i = false;
+		this.key_pressed_h = false;
     this.key_pressed_right_bracket = false;
 		this.key_pressed_left_bracket = false;
     this.key_pressed_p = false;
@@ -93,6 +96,7 @@ class PlayerController {
 		this.key_pressed_5 = false;
 		this.key_pressed_6 = false;
 		this.key_pressed_7 = false;
+		this.mb_left_pressed = false;
 		this.mb_left_released = false;
 	}
 
@@ -125,8 +129,8 @@ class PlayerController {
 
 	on_mouse_move(event) {
 		if (this.enabled) {
-			this.mouse_move_x = event.movementX || event.mozMovementX || event.webkitMovementX || 0;
-			this.mouse_move_y = event.movementY || event.mozMovementY || event.webkitMovementY || 0;
+			this.mouse_move_x += event.movementX || event.mozMovementX || event.webkitMovementX || 0;
+			this.mouse_move_y += event.movementY || event.mozMovementY || event.webkitMovementY || 0;
 		}
 	}
 
@@ -221,6 +225,9 @@ class PlayerController {
 				case 'KeyL': //l to toggle spinner headlights
 					if (!event.repeat) this.key_pressed_l = true;
 					break;
+        case 'KeyH':
+          if (!event.repeat) this.key_pressed_h = true;
+          break;
         case 'KeyI':
           if (!event.repeat) this.key_pressed_i = true;
           break;
@@ -284,35 +291,34 @@ class PlayerController {
 	}
 
 	on_mouse_down(event) {
-		if (this.enabled) {
-			switch (event.which) {
-			  case 1:
-			    this.mb_left = true;
-			    break;
-			  case 2:
-			    this.mb_middle = true;
-			    break;
-			  case 3:
-			    this.mb_right = true;
-			    break;
-			}
+		if (!this.enabled) return;
+		switch (event.button) {
+			case 0:
+				this.mb_left_pressed = true;
+				this.mb_left = true;
+				break;
+			case 1:
+				this.mb_middle = true;
+				break;
+			case 2:
+				this.mb_right = true;
+				break;
 		}
 	}
 
 	on_mouse_up(event) {
-		if (this.enabled) {
-			switch (event.which) {
-			  case 1:
-			    this.mb_left = false;
-					this.mb_left_released = true;
-			    break;
-			  case 2:
-			    this.mb_middle = false;
-			    break;
-			  case 3:
-			    this.mb_right = false;
-			    break;
-			}
+		if (!this.enabled) return;
+		switch (event.button) {
+			case 0:
+				this.mb_left = false;
+				this.mb_left_released = true;
+				break;
+			case 1:
+				this.mb_middle = false;
+				break;
+			case 2:
+				this.mb_right = false;
+				break;
 		}
 	}
 

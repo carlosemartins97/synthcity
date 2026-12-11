@@ -21,7 +21,7 @@
 
     <script src="https://code.jquery.com/jquery-3.7.1.min.js" integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo=" crossorigin="anonymous"></script>
 
-    <link rel="stylesheet" href="css/style-v6.css?v=20261208j">
+    <link rel="stylesheet" href="css/style-v6.css?v=duel7">
 
   </head>
 
@@ -271,6 +271,7 @@
         <span id="minimapSector" class="c1">SEC [0, 0]</span>
         <span class="hud-hint">[M] MAP</span>
       </div>
+      <div id="minimapHostile" class="minimap-wp" hidden></div>
       <div id="minimapWaypoint" class="minimap-wp c2" style="display:none;">WP: 0M</div>
     </div>
 
@@ -294,11 +295,36 @@
             <span class="legend-item"><i class="swatch sw-tower"></i>TOWER</span>
             <span class="legend-item"><i class="swatch sw-mega"></i>MEGABUILDING</span>
             <span class="legend-item"><i class="swatch sw-wp"></i>WAYPOINT</span>
+            <span id="fullMapHostileLegend" class="legend-item" hidden><i class="swatch sw-hostile"></i>INIMIGO · COMBATE PAUSADO</span>
           </div>
           <div id="fullMapWaypointInfo" class="c2">CLICK MAP TO SET WAYPOINT · DRAG PAN · SCROLL ZOOM</div>
         </div>
       </div>
     </div>
+
+    <div id="duelPanel" hidden>
+      <strong>DUELO EXPERIMENTAL</strong>
+      <span id="duelTarget"></span>
+      <div class="duel-readouts">
+        <strong id="duelAim"></strong>
+        <strong id="duelWeapon"><kbd>CLIQUE ESQ.</kbd> <span id="duelWeaponState"></span></strong>
+      </div>
+      <div id="duelCharge" aria-hidden="true"><i></i></div>
+      <div id="duelEscape" hidden>
+        <strong></strong>
+        <div class="duel-escape-track" aria-hidden="true"><i></i></div>
+      </div>
+      <strong id="duelStatus"></strong>
+      <span id="duelHint">[H] ENCERRAR</span>
+    </div>
+    <template id="duelMarkerTemplate">
+      <div class="duel-marker" aria-hidden="true" hidden>
+        <span class="duel-marker-label"></span>
+        <span class="duel-hit-damage" hidden></span>
+        <div class="duel-marker-hull"><i></i><i></i><i></i><i></i></div>
+      </div>
+    </template>
+    <div id="duelReticle" aria-hidden="true" hidden></div>
 
     <div id="hud" style="display:none;">
       <div class="hud-panel hud-left">
@@ -352,7 +378,7 @@
     <script src="js/ui-v3.js?v=20261208f"></script>
     <script src="js/alea.js"></script>
 		<script src="js/proc-noise.js"></script>
-    <script src="dist/main.3dfb7ba2af34941d6bd0.js" async></script>
+    <script src="dist/main.3aabb97bd245ca745ac7.js" async></script>
 
   </body>
 </html>

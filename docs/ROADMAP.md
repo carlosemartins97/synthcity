@@ -54,6 +54,10 @@ Registro das melhorias planejadas e implementadas neste fork para tornar o **Syn
 - [x] **Concessionária**, com seis modelos, prévia 3D, pintura, neon, áudio e configurações por veículo.
 - [x] **Cabines e carrocerias**, com instrumentos próprios nos cinco modelos compráveis e traços externos distintos nos seis.
 
+## Em validação
+
+- Duelo opcional em Violet Industrial com dois drones, pulso frontal e desfechos de desativação ou fuga. Validar legibilidade nas duas câmeras, balanceamento com o Courier inicial e custo no preset Leve antes de levar o combate para missões.
+
 ## Próximas Sugestões (Priorização Aberta)
 
 ### 1. Expansão de Gameplay e Pontuação

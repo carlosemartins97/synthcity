@@ -162,7 +162,7 @@ class CityReactivity {
     return this.activeDock !== null;
   }
 
-  updateSkyDocks(dt, playerPos, controller) {
+  updateSkyDocks(dt, playerPos, controller, allowDock) {
     let hoveredDock = null;
     let nearestLightDock = null;
     let nearestLightDist = Infinity;
@@ -219,6 +219,8 @@ class CityReactivity {
         this.sharedDockLight.intensity = 0;
       }
     }
+
+    if (!allowDock) return;
 
     // Clear dismissed lock once player leaves the dock perimeter
     if (!hoveredDock) {
@@ -546,6 +548,7 @@ class CityReactivity {
     this.player.body.position.set(dock.x, dock.y + 10, dock.z + 14);
     this.player.prevPosition.copy(this.player.body.position);
     this.player.hull = checkpoint?.hull ?? this.player.hullMax;
+    this.player.repairHull(0);
     this.dismissedDockId = dock.id;
   }
 
@@ -891,11 +894,11 @@ class CityReactivity {
     }
   }
 
-  update(delta, playerPos, controller) {
+  update(delta, playerPos, controller, allowDock = true) {
     const dt = Math.min(delta || 0.016, 0.1);
     this.pulseTime += dt;
 
-    this.updateSkyDocks(dt, playerPos, controller);
+    this.updateSkyDocks(dt, playerPos, controller, allowDock);
     this.updateHiddenSignals(dt, playerPos);
     this.updateAmbientReactions(dt, playerPos);
   }

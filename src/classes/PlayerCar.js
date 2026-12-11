@@ -83,9 +83,12 @@ class PlayerCar {
     this.cameraMode = 'first';
     this.cockpit = new SpinnerCockpit();
     this.cockpitOffset = new Vector3();
+    this.lookYaw = 0;
     this.orbitYaw = 0;
     this.orbitPitch = 0.16;
-    this.thirdPersonPos = new Vector3();
+    this.orbitViewYaw = 0;
+    this.orbitViewPitch = this.orbitPitch;
+    this.orbitDistance = 11.5;
     this.lookTarget = new Vector3();
 
     // bouncing collision & hull integrity state (no game over)
@@ -294,6 +297,7 @@ class PlayerCar {
 
     this.car_dir = 0;
     this.car_dir_v = 0;
+    this.reverseSteering = false;
     this.car_dir_to = 0;
     this.car_pitch = 0;
     this.car_pitch_v = 0;
@@ -319,14 +323,12 @@ class PlayerCar {
         this.cameraMode = 'third';
         this.orbitYaw = 0;
         this.orbitPitch = 0.16;
-        // initialize chase camera position smoothly behind car
-        this.camera.position.set(
-          this.body.position.x - Math.sin(this.car_dir) * 11.5,
-          this.body.position.y + 3.2,
-          this.body.position.z - Math.cos(this.car_dir) * 11.5
-        );
+        this.orbitViewYaw = this.orbitYaw;
+        this.orbitViewPitch = this.orbitPitch;
+        this.orbitDistance = 11.5;
       } else {
         this.cameraMode = 'first';
+        this.lookYaw = 0;
         this.camera.position.copy(this.body.position);
         this.camera_target.rotation.set(0, this.car_dir + Math.PI, 0);
         this.camera.rotation.set(0, this.car_dir + Math.PI, 0);
@@ -429,6 +431,10 @@ class PlayerCar {
     let autopilotHasGpsTarget = false;
 
     if (this.autopilot) {
+      if (this.reverseSteering) {
+        this.reverseSteering = false;
+        this.car_dir_v = 0;
+      }
       const apTarget = (window.game && window.game.mapSystem)
         ? window.game.mapSystem.getAutopilotTargetPoint(this.body.position.x, this.body.position.z)
         : null;
@@ -496,14 +502,19 @@ class PlayerCar {
       this.car_dir += this.car_dir_v;
       this.car_pitch += this.car_pitch_v;
 
-      // Rotate cockpit view smoothly along with GPS turns while keeping mouse free-look
-      if (apTarget && this.cameraMode === 'first') {
-        this.camera_target.rotation.y += this.car_dir_v;
-      }
     } else {
-      // manual keyboard steering (A/D)
-      if (this.controller.key_left) this.car_dir_v += this.manual_turn_accel;
-      if (this.controller.key_right) this.car_dir_v -= this.manual_turn_accel;
+      // Invert steering only while reverse thrust is requested and braking is done.
+      // Drop the previous turn rate when the steering direction changes.
+      const forwardSpeed = this.velocity.x * Math.sin(this.car_dir) + this.velocity.z * Math.cos(this.car_dir);
+      const wantsReverse = this.controller.key_down && !this.controller.key_up && !this.turboActive;
+      const reverseSteering = wantsReverse && forwardSpeed <= 0.01;
+      if (reverseSteering !== this.reverseSteering) {
+        this.reverseSteering = reverseSteering;
+        this.car_dir_v = 0;
+      }
+      const turnAccel = reverseSteering ? -this.manual_turn_accel : this.manual_turn_accel;
+      if (this.controller.key_left) this.car_dir_v += turnAccel;
+      if (this.controller.key_right) this.car_dir_v -= turnAccel;
       this.car_dir_v *= this.manual_turn_damping;
       this.car_dir_v = this.clamp(this.car_dir_v, -this.manual_turn_max_v, this.manual_turn_max_v);
       if (Math.abs(this.car_dir_v) < 0.00005) this.car_dir_v = 0;
@@ -519,10 +530,6 @@ class PlayerCar {
       this.car_dir += this.car_dir_v;
       this.car_pitch += this.car_pitch_v;
 
-      // in 1st person, rotate cockpit view along with car turns while keeping mouse free-look
-      if (this.cameraMode === 'first') {
-        this.camera_target.rotation.y += this.car_dir_v;
-      }
     }
 
     /*--- UPDATE CAR POSITION & VELOCITY ---*/
@@ -582,6 +589,13 @@ class PlayerCar {
       } else if (this.controller.key_down) {
         this.velocity.x -= forwardX * accel;
         this.velocity.z -= forwardZ * accel;
+
+        // Guide the tail along the turn once S has finished braking.
+        const reverseSpeed = -(this.velocity.x * forwardX + this.velocity.z * forwardZ);
+        if (reverseSpeed > 0.01) {
+          this.velocity.x += (-forwardX * reverseSpeed - this.velocity.x) * 0.15;
+          this.velocity.z += (-forwardZ * reverseSpeed - this.velocity.z) * 0.15;
+        }
       } else {
         // hover in place when W/S released
         this.velocity.x *= this.manual_drag;
@@ -683,7 +697,9 @@ class PlayerCar {
     this.car.rotation.set(0, this.car_dir, 0);
     const forward = new Vector3(0, 0, 1);
     const left = new Vector3(-1, 0, 0);
-    this.car.rotateOnAxis(forward, this.car_dir_v * -20);
+    // Reverse steering also flips the visual bank without changing the heading.
+    const bank = this.car_dir_v * (this.reverseSteering ? 20 : -20);
+    this.car.rotateOnAxis(forward, bank);
     this.car.rotateOnAxis(left, this.car_pitch);
 
     this.car.position.copy(this.body.position);
@@ -757,16 +773,16 @@ class PlayerCar {
       // pitch
       this.camera_target.rotation.x -= movementY * this.mouse_sensitivity;
       this.camera_target.rotation.x = this.clamp(this.camera_target.rotation.x, -Math.PI / 2 + 0.1, Math.PI / 2 - 0.1);
-      // yaw
-      this.camera_target.rotation.y -= movementX * this.mouse_sensitivity;
+      // Keep the view relative to the spinner in manual flight and on autopilot.
+      // Mouse yaw wraps through the rear without a stop at the side windows.
+      const lookYaw = this.lookYaw - movementX * this.mouse_sensitivity;
+      this.lookYaw = Math.atan2(Math.sin(lookYaw), Math.cos(lookYaw));
+      this.camera_target.rotation.y = this.car_dir + Math.PI + this.lookYaw;
 
       // position inside cockpit
       this.camera.position.copy(this.body.position);
       if (insideNewCockpit) {
         const target = this.camera_target.rotation;
-        const forwardYaw = this.car_dir + Math.PI;
-        const lookYaw = Math.atan2(Math.sin(target.y - forwardYaw), Math.cos(target.y - forwardYaw));
-        target.y = forwardYaw + this.clamp(lookYaw, -1.14, 1.14);
         target.x = this.clamp(target.x, -0.42, 0.52);
         this.cockpitOffset.copy(this.cockpit.eye).applyAxisAngle(up, this.car_dir);
         this.camera.position.add(this.cockpitOffset);
@@ -780,33 +796,34 @@ class PlayerCar {
       this.camera_target.rotation.z = -this.angle_dist(this.camera_target.rotation.y, this.camera.rotation.y) * this.look_roll_factor;
       this.camera.quaternion.slerp(this.camera_target.quaternion, this.look_smooth);
     } else {
-      // 3rd person chase camera with mouse orbit
-      this.orbitYaw -= movementX * this.mouse_sensitivity * 1.4;
-      this.orbitPitch += movementY * this.mouse_sensitivity * 1.2;
-      this.orbitPitch = this.clamp(this.orbitPitch, -0.22, 0.65);
+      // Smooth the orbit in spinner coordinates so forward motion cannot drag the
+      // camera behind the vehicle while the player is trying to look aft.
+      const yaw = this.orbitYaw - movementX * 0.0045;
+      this.orbitYaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
+      this.orbitPitch = this.clamp(this.orbitPitch + movementY * this.mouse_sensitivity * 1.2, -0.22, 0.65);
 
-      const camAngle = this.car_dir + this.orbitYaw;
-      const chaseDist = 11.5 + (this.turboActive ? 2.4 : 0);
-      const horizDist = chaseDist * Math.cos(this.orbitPitch);
-      const chaseHeight = 2.8 + Math.sin(this.orbitPitch) * chaseDist;
+      const blend = 1 - Math.exp(-16 * elapsed);
+      const yawDelta = this.orbitYaw - this.orbitViewYaw;
+      const smoothedYaw = this.orbitViewYaw + Math.atan2(Math.sin(yawDelta), Math.cos(yawDelta)) * blend;
+      this.orbitViewYaw = Math.atan2(Math.sin(smoothedYaw), Math.cos(smoothedYaw));
+      this.orbitViewPitch += (this.orbitPitch - this.orbitViewPitch) * blend;
+      this.orbitDistance += ((this.turboActive ? 13.9 : 11.5) - this.orbitDistance) * blend;
 
-      this.thirdPersonPos.set(
+      const camAngle = this.car_dir + this.orbitViewYaw;
+      const horizDist = this.orbitDistance * Math.cos(this.orbitViewPitch);
+      const chaseHeight = 2.8 + Math.sin(this.orbitViewPitch) * this.orbitDistance;
+      this.camera.position.set(
         this.body.position.x - Math.sin(camAngle) * horizDist,
         this.body.position.y + chaseHeight,
         this.body.position.z - Math.cos(camAngle) * horizDist
       );
-
-      this.camera.position.lerp(this.thirdPersonPos, 0.16);
       if (this.bounceShake > 0) {
         this.camera.position.x += (Math.random() - 0.5) * this.bounceShake * 0.5;
         this.camera.position.y += (Math.random() - 0.5) * this.bounceShake * 0.5;
       }
 
-      this.lookTarget.set(
-        this.body.position.x + Math.sin(this.car_dir) * 4,
-        this.body.position.y + 0.3,
-        this.body.position.z + Math.cos(this.car_dir) * 4
-      );
+      this.lookTarget.copy(this.body.position);
+      this.lookTarget.y += 0.9;
       this.camera.lookAt(this.lookTarget);
     }
 
@@ -1008,18 +1025,8 @@ class PlayerCar {
     if (now - this.lastDamageTime > 450) {
       this.lastDamageTime = now;
       const dmg = Math.round(this.clamp(5 + moveLen * 8, 5, 18));
-      this.hull = Math.max(0, this.hull - dmg * this.impactDamageMultiplier * this.vehicle.impact);
+      this.applyHullDamage(dmg * this.impactDamageMultiplier * this.vehicle.impact);
       this.spawnSparks(this.body.position, 24);
-
-      if (this.hull <= 15 && !this.hullCriticalNotified) {
-        this.hullCriticalNotified = true;
-        if (window.game && window.game.mapSystem) {
-          window.game.mapSystem.showToast('>> CASCO CRÍTICO! TURBO BLOQUEADO — PROCURE UM SKY-DOCK <<');
-        }
-        if (window.game && window.game.cityReactivity && typeof window.game.cityReactivity.onHullCritical === 'function') {
-          window.game.cityReactivity.onHullCritical();
-        }
-      }
     }
 
     // play soft impact sound with cooldown to prevent audio spam
@@ -1080,6 +1087,21 @@ class PlayerCar {
       posArr[i * 3 + 2] = 0;
     }
     this.sparkGeo.attributes.position.needsUpdate = true;
+  }
+
+  applyHullDamage(amount) {
+    this.hull = Math.max(0, this.hull - amount);
+    if (this.hull <= 15 && !this.hullCriticalNotified) {
+      this.hullCriticalNotified = true;
+      window.game?.mapSystem?.showToast('>> CASCO CRÍTICO! TURBO BLOQUEADO — PROCURE UM SKY-DOCK <<');
+      window.game?.cityReactivity?.onHullCritical();
+    }
+  }
+
+  applyCombatDamage(amount) {
+    this.applyHullDamage(amount);
+    this.bounceShake = Math.max(this.bounceShake, 0.44);
+    this.spawnSparks(this.body.position, 12);
   }
 
   repairHull(amount = 100) {

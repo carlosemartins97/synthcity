@@ -11,7 +11,7 @@ Guia completo de controles, mecânicas de voo, câmera, turbo, colisões, clima/
 | `X` | Alterna entre **Autopilot** e **Manual** |
 | `V` ou `C` | Alterna câmera entre **1ª Pessoa** (cabine) e **3ª Pessoa** (chase) |
 | `W` / `S` | Acelera para frente (velocidade padrão) / Freia e dá ré |
-| `A` / `D` | Esterça para esquerda / direita (com *banking*) |
+| `A` / `D` | Esterça para esquerda / direita. Enquanto `S` estiver pressionado e o spinner estiver em ré, a traseira vai para o lado pressionado. Ao soltar `S`, a direção normal volta imediatamente. |
 | `Space` / `Ctrl` | Sobe / desce altitude (`15m` a `800m`, ou teto `85m` em entregas) |
 | `Shift` (segurar) | **Turbo (Nitro)** com recarga, FOV dinâmico, rastro neon e som intenso |
 | `L` | Liga / desliga o **Farol** volumétrico do spinner |
@@ -53,8 +53,8 @@ Guia completo de controles, mecânicas de voo, câmera, turbo, colisões, clima/
 - Ao soltar `Shift`, a barra recarrega automaticamente. Se esvaziar totalmente (`0%`), entra em breve *cooldown* (barra vermelha) até atingir `20%`.
 
 ### Câmera 1ª Pessoa e 3ª Pessoa (`V` / `C`)
-- **1ª Pessoa:** visão interna do cockpit com *free-look* via mouse e acompanhamento de curva.
-- **3ª Pessoa:** câmera *chase* suave posicionada atrás do spinner (mostrando o modelo 3D externo e os rastros neon dos propulsores), com órbita livre pelo mouse.
+- **1ª Pessoa:** gire a visão em 360° com o mouse, inclusive para olhar atrás durante o voo manual ou no piloto automático. A direção do spinner continua no teclado.
+- **3ª Pessoa:** a câmera começa atrás do spinner e gira ao redor dele com o mouse. Mova o mouse para um lado até a câmera passar à frente do veículo e mostrar o que vem por trás, inclusive durante o turbo.
 
 ### Colisão, Integridade do Casco (Hull) & Faróis (`L`)
 - **Sem Game Over / Sem Reset:** ao encostar em prédios, o `Collider` (BVH) aplica ricochete suave (*bounce*), tremor de impacto, **faíscas 3D** e reduz a barra de **`CASCO`** no HUD.
@@ -171,7 +171,7 @@ Inspirado em **Cloudpunk**, o modo de entregas traz narrativa pelo rádio com le
 
 ### Cabines em primeira pessoa
 
-Os cinco modelos acima do Courier têm cabines próprias. Use `V` ou `C` para alternar a câmera. O painel dentro do carro mostra velocidade, altitude, casco, turbo e modo de voo. Mova o mouse para olhar pelas laterais do para-brisa. O Courier mantém a cabine original.
+Os cinco modelos acima do Courier têm cabines próprias. Use `V` ou `C` para alternar a câmera. O painel dentro do carro mostra velocidade, altitude, casco, turbo e modo de voo. Mova o mouse para olhar pelas laterais da cabine e para trás. O Courier mantém a cabine original.
 
 
 | Spinner | Cabine | Carroceria |
@@ -182,3 +182,16 @@ Os cinco modelos acima do Courier têm cabines próprias. Use `V` ou `C` para al
 | Aegis | Painel centrado no casco e comandos protegidos | Ponte elevada, para-brisa estreito e blindagem segmentada |
 | Specter | Dois manches laterais e painel deslocado | Cabine assimétrica e motores espaçados em braços laterais |
 | Zenith | Painel panorâmico e seletores circulares | Cúpula oval, turbinas anelares e proa bifurcada |
+
+
+## 12. Duelo experimental em Violet Industrial
+
+1. Entre no modo Drive e pressione **H** para marcar a zona de teste no GPS. O atalho usa o pin personalizado do mapa.
+2. Siga o GPS até o cruzamento em Violet, a sudeste do Violet Garage. Entre no raio de 105 m do pin, voe entre 30 e 85 m de altitude e pressione **H** novamente. O teste exige casco acima de 15% e começa em voo manual, com o spinner equipado. Dois drones numerados entram no duelo e atacam em sequência.
+3. Use **A/D** para apontar a proa e o **clique esquerdo** para disparar o pulso. A cruz mostra a direção da proa, mesmo quando a câmera está em órbita. O quadro do drone mais alinhado à proa fica ciano com **EM MIRA** quando você pode acertá-lo. O painel mostra separadamente **PULSO PRONTO**, **RECARREGANDO** ou **CLIQUE ESQ. ATIRAR** quando a mira e o pulso estão prontos. Cada drone tem quatro segmentos de casco abaixo do marcador. Cada acerto apaga um segmento. Desative os dois para vencer. Use **V/C** para alternar entre as duas câmeras.
+4. Quando aparecer **ATAQUE EM** com a contagem, mude de direção ou altitude, use o turbo ou passe atrás de um prédio. Para começar a despistar os drones, abra 200 m e corte a linha de visão com todos os drones ainda ativos. A barra enche em quatro segundos enquanto você estiver encoberto e a pelo menos 160 m de cada um. Se qualquer drone recuperar contato ou chegar perto demais, a barra perde progresso.
+5. **H** encerra o duelo imediatamente. Se o casco chegar a zero, o spinner volta à última Cápsula, ou ao Central se ainda não houver checkpoint. O duelo não concede créditos e não pode começar com um contrato ativo.
+
+O acerto mostra **−25** ao lado do alvo, solta faíscas e toca um impacto metálico. O último acerto desativa o drone com um clarão breve, destroços e fumaça, acompanhado por uma explosão grave. Pulso, carga inimiga, disparo inimigo e dano no próprio casco também têm sons distintos. O volume segue o canal de efeitos do mixer em **Esc**.
+
+Durante o duelo, o minimapa aproxima a área ao redor do spinner e acompanha cada drone com um losango vermelho numerado. A faixa **COMBATE** mostra a distância e a altura relativa do drone mais próximo, inclusive atrás de prédios. Abra o mapa com **M** para ver a posição e a altitude de cada drone enquanto o duelo está pausado. O contato de um drone desaparece quando ele é desativado ou quando o encontro termina.
