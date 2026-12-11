@@ -129,6 +129,7 @@ Possui dois modos alternáveis com **`X`**, câmera 1ª/3ª pessoa com **`V`/`C`
 - Em [src/classes/Weather.js](../src/classes/Weather.js), `WeatherSystem` gerencia:
   - **Horário (`dynamic`, `night`, `day` — tecla `T`):** interpola suavemente `scene.background`, `scene.fog` (com névoa de crepúsculo + paleta do distrito atual), `sunLight`, `ambientLight`, `bloomPass.strength`, `cityLights` e janelas emissivas.
   - **Clima (`dynamic`, `clear`, `rain`, `storm` — tecla `G`):** interpola continuamente `rainIntensity` e `stormIntensity`, controlando até 1.600 partículas de chuva, visibilidade, **áudio contínuo de chuva** e **relâmpagos com som de trovão sincronizado** via Web Audio API.
+  - O relógio de luz percorre noite, amanhecer, dia e entardecer, com duração própria para cada fase. O clima usa um relógio independente: intercala períodos secos longos com pancadas breves. Pedidos de chuva de um contrato têm duração limitada e, ao acabar, reiniciam o intervalo seco.
 - Em [src/classes/Radio.js](../src/classes/Radio.js): 3 estações FM (`ALL MIX`, `NIGHT DRIVE`, `CHILL WAVE` com `B`), equalizador animado e **faixa de volume 100% independente (`+`/`-`)** com `setDucking()` para não afetar vozes, clima ou efeitos sonoros.
 
 ---

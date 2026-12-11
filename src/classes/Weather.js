@@ -9,6 +9,22 @@ import {
 
 import { getDistrictAt } from '../data/districts.js';
 
+const LIGHT_CYCLE = [
+  { min: 480, max: 600, from: 0, to: 0 }, // Night
+  { min: 30, max: 30, from: 0, to: 1 }, // Dawn
+  { min: 60, max: 90, from: 1, to: 1 }, // Day
+  { min: 30, max: 30, from: 1, to: 0 } // Dusk
+];
+const AMBIENT_CLEAR_SECONDS = [300, 480];
+const AMBIENT_RAIN_SECONDS = [25, 40];
+const AMBIENT_STORM_CHANCE = 0.2;
+const CONTRACT_WEATHER_SECONDS = 50;
+const WEATHER_STATES = ['clear', 'rain', 'storm'];
+
+function between(min, max) {
+  return min === max ? min : min + Math.random() * (max - min);
+}
+
 class WeatherSystem {
 
   constructor(params) {
@@ -27,17 +43,13 @@ class WeatherSystem {
 
     // 0 = full night, 1 = full day (start at cyberpunk night and smoothly progress)
     this.dayFactor = this.timeMode === 'day' ? 1 : 0;
-    this.dynamicPhase = this.timeMode === 'day' ? Math.PI : 0.15;
-    this.dynamicSpeed = 0.025; // smooth ~4-minute full day/night cycle
+    this.setLightPhase(this.timeMode === 'day' ? 2 : 0);
 
     // Continuous weather intensities for butter-smooth transitions (zero hard cuts)
     this.rainIntensity = this.weatherMode === 'storm' ? 1.0 : (this.weatherMode === 'rain' ? 0.55 : 0.0);
     this.stormIntensity = this.weatherMode === 'storm' ? 1.0 : 0.0;
 
-    // Dynamic weather cycle state
-    this.dynamicWeatherStates = ['clear', 'rain', 'storm', 'rain'];
-    this.dynamicWeatherIndex = 0;
-    this.dynamicWeatherTimer = 28; // seconds until first weather shift
+    this.startClearInterval();
 
     // Pre-allocated colors for smooth interpolation
     this.nightFogColor = new Color(this.nightEnv.fog.color);
@@ -114,8 +126,14 @@ class WeatherSystem {
     const idx = order.indexOf(this.timeMode);
     this.timeMode = order[(idx + 1) % order.length];
     if (this.timeMode === 'dynamic') {
-      const clamped = Math.max(0, Math.min(1, this.dayFactor));
-      this.dynamicPhase = Math.acos(1 - 2 * clamped);
+      const day = Math.max(0, Math.min(1, this.dayFactor));
+      if (day === 0 || day === 1) {
+        this.setLightPhase(day === 0 ? 0 : 2);
+      } else {
+        this.setLightPhase(1);
+        // Start the sunrise at the current brightness when leaving a fixed mode.
+        this.lightPhaseElapsed = this.lightPhaseDuration * Math.acos(1 - 2 * day) / Math.PI;
+      }
     }
     this.updateHud();
   }
@@ -124,52 +142,75 @@ class WeatherSystem {
     const order = ['dynamic', 'clear', 'rain', 'storm'];
     const idx = order.indexOf(this.weatherMode);
     this.weatherMode = order[(idx + 1) % order.length];
+    if (this.weatherMode === 'dynamic') this.startClearInterval();
     this.nextLightningTimer = 1.5 + Math.random() * 2.5;
     this.updateHud();
   }
 
-  // Smoothly nudge dynamic weather (used by Courier contracts without snapping!)
+  setLightPhase(index) {
+    this.lightPhaseIndex = index;
+    this.lightPhaseElapsed = 0;
+    const phase = LIGHT_CYCLE[index];
+    this.lightPhaseDuration = between(phase.min, phase.max);
+  }
+
+  updateDayFactor(dt) {
+    if (this.timeMode !== 'dynamic') {
+      const targetDay = this.timeMode === 'day' ? 1 : 0;
+      this.dayFactor += (targetDay - this.dayFactor) * Math.min(1, dt * 0.65);
+      return;
+    }
+
+    this.lightPhaseElapsed += dt;
+    if (this.lightPhaseElapsed >= this.lightPhaseDuration) {
+      const overflow = this.lightPhaseElapsed - this.lightPhaseDuration;
+      this.setLightPhase((this.lightPhaseIndex + 1) % LIGHT_CYCLE.length);
+      this.lightPhaseElapsed = overflow;
+    }
+    const { from, to } = LIGHT_CYCLE[this.lightPhaseIndex];
+    const mix = from === to ? 0 : (1 - Math.cos(Math.PI * this.lightPhaseElapsed / this.lightPhaseDuration)) * 0.5;
+    this.dayFactor = from + (to - from) * mix;
+  }
+
+  startClearInterval() {
+    this.dynamicWeatherState = 'clear';
+    this.dynamicWeatherTimer = between(...AMBIENT_CLEAR_SECONDS);
+  }
+
+  // Contracts can set the next 50 seconds in dynamic mode. Any timed wet
+  // weather is followed by a fresh clear interval.
   nudgeWeather(targetState) {
-    if (!targetState) return;
-    if (this.weatherMode === 'dynamic') {
-      const idx = this.dynamicWeatherStates.indexOf(targetState);
-      if (idx !== -1) {
-        this.dynamicWeatherIndex = idx;
-        this.dynamicWeatherTimer = 50;
-      }
+    if (this.weatherMode !== 'dynamic' || !WEATHER_STATES.includes(targetState)) return;
+    if (targetState === 'clear') {
+      this.startClearInterval();
     } else {
-      this.weatherMode = targetState;
+      this.dynamicWeatherState = targetState;
+      this.dynamicWeatherTimer = CONTRACT_WEATHER_SECONDS;
     }
     this.updateHud();
   }
 
   getActiveWeatherState() {
-    return this.weatherMode === 'dynamic'
-      ? this.dynamicWeatherStates[this.dynamicWeatherIndex]
-      : this.weatherMode;
+    return this.weatherMode === 'dynamic' ? this.dynamicWeatherState : this.weatherMode;
+  }
+
+  updateDynamicWeather(dt) {
+    if (this.weatherMode !== 'dynamic') return;
+    this.dynamicWeatherTimer -= dt;
+    if (this.dynamicWeatherTimer > 0) return;
+
+    if (this.dynamicWeatherState !== 'clear') {
+      this.startClearInterval();
+    } else {
+      this.dynamicWeatherState = Math.random() < AMBIENT_STORM_CHANCE ? 'storm' : 'rain';
+      this.dynamicWeatherTimer = between(...AMBIENT_RAIN_SECONDS);
+    }
   }
 
   update(delta, playerPos) {
     const dt = Math.min(delta || 0.016, 0.1);
-
-    // 1. Smoothly update dayFactor (time of day)
-    if (this.timeMode === 'dynamic') {
-      this.dynamicPhase += dt * this.dynamicSpeed;
-      this.dayFactor = (1 - Math.cos(this.dynamicPhase)) * 0.5;
-    } else {
-      const targetDay = this.timeMode === 'day' ? 1 : 0;
-      // Smooth ~4-second ease between day and night
-      this.dayFactor += (targetDay - this.dayFactor) * Math.min(1, dt * 0.65);
-    }
-
-    // 2. Smoothly update dynamic weather cycle
-    if (this.weatherMode === 'dynamic') {
-      this.dynamicWeatherTimer -= dt;
-      if (this.dynamicWeatherTimer <= 0) {
-        this.dynamicWeatherIndex = (this.dynamicWeatherIndex + 1) % this.dynamicWeatherStates.length;
-        this.dynamicWeatherTimer = 38 + Math.random() * 26;
-      }
-    }
+    this.updateDayFactor(dt);
+    this.updateDynamicWeather(dt);
 
     const activeWeather = this.getActiveWeatherState();
     const targetRain = activeWeather === 'storm' ? 1.0 : (activeWeather === 'rain' ? 0.55 : 0.0);

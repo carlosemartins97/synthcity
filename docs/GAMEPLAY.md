@@ -67,8 +67,8 @@ Guia completo de controles, mecânicas de voo, câmera, turbo, colisões, clima/
 
 A simulação atmosférica roda continuamente em modo **Dynamic** padrão:
 
-- **Ciclo Dia/Noite:** interpola suavemente entre noite cyberpunk, amanhecer/crepúsculo (névoa roxa/rosada) e dia alaranjado estilo *Blade Runner 2049* (adaptando névoa, bloom, janelas emissivas e faróis).
-- **Clima Contínuo:** transita gradualmente entre tempo limpo, chuva leve e tempestades com vento inclinado, relâmpagos, som procedural contínuo de chuva e trovões sincronizados via Web Audio API.
+- **Ciclo Dia/Noite:** o jogo começa de noite. Cada ciclo tem 8 a 10 minutos de noite plena, 30 segundos de amanhecer, 1 a 1,5 minuto de dia e 30 segundos de entardecer. As transições suavizam a luz, a névoa e o bloom.
+- **Clima Contínuo:** no modo dinâmico, o céu começa limpo e fica assim por 5 a 8 minutos entre pancadas de 25 a 40 segundos. Cada pancada tem 20% de chance de virar tempestade. Contratos podem pedir chuva ou tempestade por 50 segundos. Depois, o clima volta gradualmente ao limpo e começa um novo intervalo.
 
 ---
 
