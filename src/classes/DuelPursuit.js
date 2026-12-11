@@ -8,6 +8,7 @@ const REPLAN_INTERVAL = 1.25;
 const SEARCH_AFTER = 7;
 const WAYPOINT_RADIUS = 7;
 const DRONE_RADIUS = 4;
+const REFERENCE_FRAME = 1 / 60;
 const NEIGHBORS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const STEERING_OFFSETS = [0, 0.55, -0.55, 1.2, -1.2, 2.15];
 const ROUTE_ALTITUDES = [0, -22, 25];
@@ -83,7 +84,9 @@ export class DuelPursuit {
       this.updateCourse(drone, hostiles);
     }
 
-    drone.position.addScaledVector(drone.velocity, dt);
+    // Manual flight moves the spinner once per rendered frame. Keep drones from
+    // gaining ground solely because the renderer dropped below 60 FPS.
+    drone.position.addScaledVector(drone.velocity, Math.min(dt, REFERENCE_FRAME));
     const turn = Math.atan2(Math.sin(drone.courseYaw - drone.body.rotation.y),
       Math.cos(drone.courseYaw - drone.body.rotation.y));
     drone.body.rotation.y += turn * (1 - Math.exp(-5 * dt));
@@ -160,7 +163,7 @@ export class DuelPursuit {
     const distance = this.direction.length();
     if (distance < 0.01) return true;
     const limit = Math.min(distance, maxDistance);
-    const hit = this.collider.raycast(from, this.direction.divideScalar(distance), limit)[0];
+    const hit = this.collider.raycastFirst(from, this.direction.divideScalar(distance), limit);
     return !hit || hit.distance >= limit;
   }
 

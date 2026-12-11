@@ -19,6 +19,8 @@ class Collider {
     this.meshes = [];
 
     this.rayCaster = new Raycaster();
+    this.rayCaster.firstHitOnly = true;
+    this.rayHits = [];
 
     // distance optimization
 
@@ -88,17 +90,19 @@ class Collider {
 
   }
 
-  raycast(origin, dir, maxDistance = Infinity) {
+  raycastFirst(origin, dir, maxDistance = Infinity) {
 
-    if (!this.enabled) return [];
+    if (!this.enabled) return null;
 
     // update meshes
     this.updateMeshesInRange(origin);
 
-    // raycast
-		this.rayCaster.set( origin, dir );
-		this.rayCaster.far = maxDistance;
-		return this.rayCaster.intersectObjects(this.meshesInRange);
+    this.rayCaster.set(origin, dir);
+    this.rayCaster.far = maxDistance;
+    this.rayCaster.intersectObjects(this.meshesInRange, false, this.rayHits);
+    const first = this.rayHits[0] ?? null;
+    this.rayHits.length = 0;
+    return first;
 
 	}
 

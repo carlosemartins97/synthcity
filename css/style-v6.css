@@ -1833,16 +1833,26 @@ input[type=number] {
   color: #efffe9;
 }
 
-#duelCharge {
+#duelCharge,
+#duelAttackTimer {
   height: 3px;
   background: #314755;
 }
 
-#duelCharge i {
+#duelCharge i,
+#duelAttackTimer i {
   display: block;
   height: 100%;
   background: #a4f78d;
   transform-origin: left;
+}
+
+#duelAttackTimer i {
+  background: #ffad66;
+}
+
+#duelAttackTimer[hidden] {
+  display: none;
 }
 
 #duelEscape {
@@ -1973,6 +1983,11 @@ input[type=number] {
 
 #duelReticle.duel-locked {
   color: #94f4ff;
+}
+
+#duelReticle.duel-hit-confirmed {
+  color: #ffca86;
+  transform: translate(-50%, -50%) rotate(45deg);
 }
 
 .duel-marker.duel-attacking,

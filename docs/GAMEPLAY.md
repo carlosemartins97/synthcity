@@ -189,10 +189,23 @@ Os cinco modelos acima do Courier têm cabines próprias. Use `V` ou `C` para al
 1. Entre no modo Drive e pressione **H** para marcar a zona de teste no GPS. O atalho usa o pin personalizado do mapa.
 2. Siga o GPS até o cruzamento em Violet, a sudeste do Violet Garage. Entre no raio de 105 m do pin, voe entre 30 e 85 m de altitude e pressione **H** novamente. O teste exige casco acima de 15% e começa em voo manual, com o spinner equipado. Dois drones numerados entram no duelo e atacam em sequência.
 3. Use **A/D** para apontar a proa e o **clique esquerdo** para disparar o pulso. A cruz mostra a direção da proa, mesmo quando a câmera está em órbita. O quadro do drone mais alinhado à proa fica ciano com **EM MIRA** quando você pode acertá-lo. O painel mostra separadamente **PULSO PRONTO**, **RECARREGANDO** ou **CLIQUE ESQ. ATIRAR** quando a mira e o pulso estão prontos. Cada drone tem quatro segmentos de casco abaixo do marcador. Cada acerto apaga um segmento. Desative os dois para vencer. Use **V/C** para alternar entre as duas câmeras.
-4. Quando aparecer **ATAQUE EM** com a contagem, mude de direção ou altitude, use o turbo ou passe atrás de um prédio. Ao perderem contato, os drones seguem até a última posição em que viram o spinner e depois vasculham saídas diferentes. **DRONES EM BUSCA** indica que nenhum deles está rastreando você. Eles podem recuperar contato ao virarem um quarteirão ou se você reaparecer em uma avenida.
+4. Quando aparecer **ATAQUE EM**, o painel mostra o drone, a direção relativa à proa e a barra até o disparo. Mude de direção ou altitude, use o turbo ou passe atrás de um prédio. Ao perderem contato, os drones seguem até a última posição em que viram o spinner e depois vasculham saídas diferentes. **DRONES EM BUSCA** indica que nenhum deles está rastreando você. Eles podem recuperar contato ao virarem um quarteirão ou se você reaparecer em uma avenida.
 5. Para despistar os drones, use os prédios como cobertura e abra 200 m de todos os que ainda estiverem ativos. A barra enche em quatro segundos enquanto você estiver encoberto e a pelo menos 160 m de cada um. Se a cobertura sumir ou algum drone chegar perto demais, a barra perde progresso. Use o minimapa para escolher a próxima curva.
 6. **H** encerra o duelo imediatamente. Se o casco chegar a zero, o spinner volta à última Cápsula, ou ao Central se ainda não houver checkpoint. O duelo não concede créditos e não pode começar com um contrato ativo.
 
-O acerto mostra **−25** ao lado do alvo, solta faíscas e toca um impacto metálico. O último acerto desativa o drone com um clarão breve, destroços e fumaça, acompanhado por uma explosão grave. Pulso, carga inimiga, disparo inimigo e dano no próprio casco também têm sons distintos. O volume segue o canal de efeitos do mixer em **Esc**.
+O acerto mostra **−25** ao lado do alvo, vira a cruz da mira em um X âmbar, solta faíscas e toca um impacto metálico. O painel informa quanto casco você perdeu se for atingido. O último acerto desativa o drone com um clarão breve, destroços e fumaça, acompanhado por uma explosão grave. O preset **Leve** usa menos partículas. Pulso, carga inimiga, disparo inimigo e dano no próprio casco têm sons distintos que seguem o canal de efeitos em **Esc**.
+
+### Comparação de combate na garagem
+
+Os seis spinners desativam cada drone com quatro acertos. A garagem compara alcance, recarga e dano por tiro de drone com o spinner equipado. A peça de blindagem da Fábrica reduz dano de colisão.
+
+| Spinner | Alcance do pulso | Recarga | Casco perdido por tiro de drone |
+| --- | ---: | ---: | ---: |
+| Courier | 135 m | 0,64 s | 14 |
+| Interceptor | 145 m | 0,60 s | 15 |
+| Kestrel | 150 m | 0,55 s | 14 |
+| Aegis | 145 m | 0,60 s | 11 |
+| Specter | 150 m | 0,52 s | 13 |
+| Zenith | 155 m | 0,52 s | 12 |
 
 Durante o duelo, o minimapa aproxima a área ao redor do spinner e acompanha cada drone com um losango vermelho numerado. A faixa **COMBATE** mostra a distância e a altura relativa do drone mais próximo, inclusive atrás de prédios. Abra o mapa com **M** para ver a posição e a altitude de cada drone enquanto o duelo está pausado. O contato de um drone desaparece quando ele é desativado ou quando o encontro termina.

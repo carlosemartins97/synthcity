@@ -100,7 +100,7 @@ export class DuelImpactEffects {
     this.solid[index] = type.solid;
   }
 
-  burst(origin, velocity, direction, destroyed) {
+  burst(origin, velocity, direction, destroyed, light) {
     this.count = 0;
     this.age = 0;
     this.points.position.copy(origin);
@@ -111,7 +111,7 @@ export class DuelImpactEffects {
     this.ringDuration = destroyed ? 0.4 : 0;
     this.emit(TYPES.flash, destroyed ? 0.19 : 0.12, destroyed ? 6 : 2.6, destroyed ? 16 : 4.8, 0, 0, 0);
 
-    const sparkCount = destroyed ? 20 : 10;
+    const sparkCount = destroyed ? (light ? 12 : 20) : (light ? 6 : 10);
     for (let i = 0; i < sparkCount; i++) {
       const angle = Math.random() * Math.PI * 2;
       const speed = (destroyed ? 12 : 6) + Math.random() * (destroyed ? 26 : 13);
@@ -122,13 +122,15 @@ export class DuelImpactEffects {
     }
 
     if (destroyed) {
-      for (let i = 0; i < 9; i++) {
+      const debrisCount = light ? 5 : 9;
+      const smokeCount = light ? 3 : 8;
+      for (let i = 0; i < debrisCount; i++) {
         const angle = Math.random() * Math.PI * 2;
         const speed = 6 + Math.random() * 13;
         this.emit(TYPES.debris, 0.72 + Math.random() * 0.34, 0.7 + Math.random() * 0.5,
           0.4, Math.cos(angle) * speed, 3 + Math.random() * 9, Math.sin(angle) * speed);
       }
-      for (let i = 0; i < 8; i++) {
+      for (let i = 0; i < smokeCount; i++) {
         this.emit(TYPES.smoke, 0.78 + Math.random() * 0.32, 3.5, 12,
           (Math.random() - 0.5) * 12, 2.5 + Math.random() * 5,
           (Math.random() - 0.5) * 12, i * 0.036);

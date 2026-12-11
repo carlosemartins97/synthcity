@@ -54,16 +54,16 @@ Registro das melhorias planejadas e implementadas neste fork para tornar o **Syn
 - [x] **Concessionária**, com seis modelos, prévia 3D, pintura, neon, áudio e configurações por veículo.
 - [x] **Cabines e carrocerias**, com instrumentos próprios nos cinco modelos compráveis e traços externos distintos nos seis.
 
-## Em validação
+### Combate e perseguição urbana
 
-- Duelo opcional em Violet Industrial com dois drones, pulso frontal e desfechos de desativação ou fuga. A perseguição usa a malha de avenidas e a última posição avistada do jogador. Validar curvas, cobertura, retomada de contato e custo no preset Leve.
+- [x] **Duelo opcional em Violet Industrial** com dois drones, pulso frontal e desfechos de desativação ou fuga. A perseguição usa a malha de avenidas e a última posição avistada do jogador.
+- [x] **Balanceamento e acabamento do duelo**, com perfis de combate para os seis spinners, comparação na garagem, aviso direcional de ataque e efeitos mais leves no preset Leve.
 
 ## Próximas Sugestões (Priorização Aberta)
 
 ### Sistema de encontros
 
 - **Objetivos reutilizáveis de combate:** transformar fuga, desativação e escolta em objetivos que poderão ser usados pela narrativa.
-- **Balanceamento dos seis spinners:** validar a viabilidade do Courier inicial, a diferença entre os veículos e o desempenho dos encontros no preset Leve.
 
 ### 1. Expansão de Gameplay e Pontuação
 - **Entregas Infinitas (Pós-Episódio 01):** contratos procedurais contínuos após o final da história para continuar acumulando créditos (`₵`).

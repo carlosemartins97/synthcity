@@ -951,11 +951,8 @@ class PlayerCar {
       const cosP = Math.cos(pitchOffset);
       this.avoidOrigin.set(origin.x, origin.y + yOff, origin.z);
       this.avoidRayDir.set(Math.sin(dir) * cosP, Math.sin(pitchOffset), Math.cos(dir) * cosP).normalize();
-      const hits = collider.raycast(this.avoidOrigin, this.avoidRayDir);
-      if (hits && hits.length > 0 && hits[0].distance < maxDist) {
-        return hits[0].distance;
-      }
-      return maxDist;
+      const hit = collider.raycastFirst(this.avoidOrigin, this.avoidRayDir, maxDist);
+      return hit?.distance ?? maxDist;
     };
 
     // Check forward at 3 heights (-1.6m, 0m, +1.6m) so thin bridges/beams cannot slip past the hull
@@ -996,9 +993,9 @@ class PlayerCar {
     let normal = null;
     if (moveLen > 0.0001) {
       const rayDir = moveVec.clone().normalize();
-      const hits = window.game.collider.raycast(this.prevPosition, rayDir);
-      if (hits && hits.length > 0 && hits[0].face) {
-        normal = hits[0].face.normal.clone().transformDirection(hits[0].object.matrixWorld).normalize();
+      const hit = window.game.collider.raycastFirst(this.prevPosition, rayDir);
+      if (hit?.face) {
+        normal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld).normalize();
       }
     }
 

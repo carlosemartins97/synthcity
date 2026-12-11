@@ -249,7 +249,7 @@ export class SpinnerGarage {
       ['Velocidade com turbo', Math.round(vehicle.boost * 100), Math.round(active.boost * 100)],
       ['Aceleração', Math.round(vehicle.acceleration / SPINNER_VEHICLES[0].acceleration * 100), Math.round(active.acceleration / SPINNER_VEHICLES[0].acceleration * 100), '%'],
       ['Agilidade', Math.round(vehicle.steering / SPINNER_VEHICLES[0].steering * 100), Math.round(active.steering / SPINNER_VEHICLES[0].steering * 100), '%'],
-      ['Dano recebido', this.damageScale(vehicle), this.damageScale(active), '%']
+      ['Dano de colisão', this.damageScale(vehicle), this.damageScale(active), '%', true]
     ];
     const [capacity, recharge] = PARTS_FACTORY.upgrades;
     const turbo = getSpinnerTurbo(vehicle, this.progress, capacity, recharge);
@@ -257,17 +257,19 @@ export class SpinnerGarage {
     const seconds = (energy, rate) => Number((energy / rate).toFixed(1));
     metrics.push(
       ['Autonomia do turbo', seconds(turbo.capacity, TURBO_DRAIN_PER_SECOND), seconds(activeTurbo.capacity, TURBO_DRAIN_PER_SECOND), ' s'],
-      ['Recarga completa', seconds(turbo.capacity, turbo.recharge), seconds(activeTurbo.capacity, activeTurbo.recharge), ' s']
+      ['Recarga completa', seconds(turbo.capacity, turbo.recharge), seconds(activeTurbo.capacity, activeTurbo.recharge), ' s', true],
+      ['Alcance do pulso', vehicle.combat.range, active.combat.range, ' m'],
+      ['Recarga do pulso', vehicle.combat.recharge, active.combat.recharge, ' s', true],
+      ['Dano por tiro de drone', vehicle.combat.hitDamage, active.combat.hitDamage, ' pts', true]
     );
-    for (const [label, value, base, unit = ''] of metrics) {
+    for (const [label, value, base, unit = '', lowerIsBetter = false] of metrics) {
       const dt = document.createElement('dt');
       dt.textContent = label;
       const dd = document.createElement('dd');
-      const delta = Number((value - base).toFixed(1));
+      const delta = Number((value - base).toFixed(2));
       dd.textContent = value.toLocaleString('pt-BR') + unit;
       if (compared && delta) {
         const change = document.createElement('small');
-        const lowerIsBetter = label === 'Dano recebido' || label === 'Recarga completa';
         change.className = (delta > 0) !== lowerIsBetter ? 'garage-stat-better' : 'garage-stat-worse';
         const deltaUnit = unit === '%' ? ' p.p.' : unit;
         change.textContent = ` ${delta > 0 ? '+' : ''}${delta.toLocaleString('pt-BR')}${deltaUnit}`;
