@@ -88,7 +88,7 @@ class Collider {
 
   }
 
-  raycast(origin, dir) {
+  raycast(origin, dir, maxDistance = Infinity) {
 
     if (!this.enabled) return [];
 
@@ -97,6 +97,7 @@ class Collider {
 
     // raycast
 		this.rayCaster.set( origin, dir );
+		this.rayCaster.far = maxDistance;
 		return this.rayCaster.intersectObjects(this.meshesInRange);
 
 	}
